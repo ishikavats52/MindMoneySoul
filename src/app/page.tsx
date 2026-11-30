@@ -13,13 +13,19 @@ import {
   Video,
   Building,
   Home,
-  Search,
+  CheckCircle2,
   ChevronRight,
+  HeartHandshake,
+  UserCheck,
+  Clock,
 } from "lucide-react";
 
 import { EmergencyBanner } from "@/components/shared/EmergencyBanner";
 import { Header } from "@/components/shared/Header";
 import { Footer } from "@/components/shared/Footer";
+import { HeroSearchBar } from "@/components/shared/HeroSearchBar";
+import { FaqAccordion } from "@/components/shared/FaqAccordion";
+import { DemoActionModal } from "@/components/shared/DemoActionModal";
 import {
   OrganicContainer,
   Card,
@@ -28,45 +34,24 @@ import {
   FloatingStatBadge,
 } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Input, Select } from "@/components/ui/Input";
-import { Badge, VerificationBadge, ModeBadge } from "@/components/ui/Badge";
-import { Modal } from "@/components/ui/Modal";
-import { Toast, ToastProps } from "@/components/ui/Toast";
-import { TherapistCardSkeleton } from "@/components/ui/Skeleton";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { Badge, VerificationBadge } from "@/components/ui/Badge";
 import {
+  MOCK_CONCERN_CATEGORIES,
   MOCK_PROFESSIONALS,
+  MOCK_ARTICLES,
+  MOCK_FAQS,
+  MOCK_TESTIMONIALS,
   MOCK_DATA_DISCLAIMER,
 } from "@/data/mock";
 import { formatINR } from "@/lib/utils";
 
-export default function Phase0FoundationPage() {
-  // Interactive Showcase States
-  const [isModalOpen, setIsModalOpen] = React.useState(false);
-  const [activeToast, setActiveToast] = React.useState<ToastProps | null>(null);
-  const [showSkeleton, setShowSkeleton] = React.useState(false);
-  const [isButtonLoading, setIsButtonLoading] = React.useState(false);
+export default function HomePage() {
+  const [demoModalOpen, setDemoModalOpen] = React.useState(false);
+  const [selectedTherapistForDemo, setSelectedTherapistForDemo] = React.useState<string | undefined>();
 
-  const triggerToast = (type: "success" | "info" | "warning") => {
-    setActiveToast({
-      type,
-      title:
-        type === "success"
-          ? "Preference Saved"
-          : type === "warning"
-          ? "Non-Emergency Platform"
-          : "Discreet & Confidential",
-      message:
-        type === "success"
-          ? "Your language and communication preferences are updated."
-          : type === "warning"
-          ? "For crisis support, please reach out to Tele-MANAS at 14416."
-          : "Session details and intake forms are encrypted end-to-end.",
-    });
-
-    setTimeout(() => {
-      setActiveToast(null);
-    }, 4500);
+  const openBookingDemo = (therapistName?: string) => {
+    setSelectedTherapistForDemo(therapistName);
+    setDemoModalOpen(true);
   };
 
   const sampleAvatars = [
@@ -77,7 +62,7 @@ export default function Phase0FoundationPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-warm-ivory text-ink">
-      {/* 1. Universal Crisis Helpline Notice */}
+      {/* 1. Crisis Helpline Notice */}
       <EmergencyBanner />
 
       {/* 2. Global Navigation Header */}
@@ -85,27 +70,14 @@ export default function Phase0FoundationPage() {
 
       <main className="flex-1">
         {/* =========================================================================
-            HERO SECTION
-            Aesthetic inspired directly by the user-provided design reference:
-            Calm sage background container, organic rounded framing, soft typography,
-            authentic photo with floating statistic badges and avatar pill action.
+            SECTION 1: HERO
+            Organic curved container framing, soft sage tints, authentic photo,
+            floating stats badges, therapist avatar pill CTA.
         ========================================================================= */}
-        <section className="pt-6 sm:pt-10 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          {/* Phase 0 Badge Notice */}
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6 px-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-soft-sage border border-border-subtle text-xs font-semibold text-deep-forest">
-              <span className="w-2 h-2 rounded-full bg-status-success animate-calm-pulse" />
-              Phase 0 Foundation & Design System Active
-            </div>
-            <div className="text-xs text-muted-text">
-              Design Token Preview &bull; Responsive Primitives &bull; Accessible
-            </div>
-          </div>
-
-          {/* Main Organic Hero Container */}
+        <section className="pt-6 sm:pt-10 pb-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <OrganicContainer className="relative">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-              {/* Left Column: Empathetic Copy & Primary CTAs */}
+              {/* Left Column */}
               <div className="lg:col-span-6 space-y-6">
                 <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 border border-border-subtle shadow-soft-xs text-xs font-semibold text-deep-forest tracking-wide">
                   <Sparkles className="w-3.5 h-3.5 text-sage" />
@@ -126,30 +98,32 @@ export default function Phase0FoundationPage() {
                   across India.
                 </p>
 
-                {/* Primary Action Button - Pill with Avatar (matches reference image style) */}
+                {/* Pill Action Button with Therapist Avatar */}
                 <div className="pt-2 flex flex-wrap items-center gap-4">
-                  <Button
-                    variant="pill-action"
-                    size="lg"
-                    avatarSrc="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=150&q=80"
-                    avatarAlt="Verified Psychologist"
-                    onClick={() => triggerToast("info")}
-                  >
-                    <span>Let&apos;s talk with us</span>
-                    <ArrowRight className="w-4 h-4 ml-1" />
-                  </Button>
+                  <Link href="/find-a-therapist">
+                    <Button
+                      variant="pill-action"
+                      size="lg"
+                      avatarSrc="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=150&q=80"
+                      avatarAlt="Verified Clinical Psychologist"
+                    >
+                      <span>Let&apos;s talk with us</span>
+                      <ArrowRight className="w-4 h-4 ml-1" />
+                    </Button>
+                  </Link>
 
-                  <Button
-                    variant="outline"
-                    size="md"
-                    className="rounded-full px-6 bg-white/60 hover:bg-white"
-                    onClick={() => setIsModalOpen(true)}
-                  >
-                    Explore System Tokens
-                  </Button>
+                  <Link href="/about">
+                    <Button
+                      variant="outline"
+                      size="md"
+                      className="rounded-full px-6 bg-white/60 hover:bg-white"
+                    >
+                      Learn our standards
+                    </Button>
+                  </Link>
                 </div>
 
-                <div className="flex items-center gap-6 pt-4 text-xs text-muted-text">
+                <div className="flex items-center gap-6 pt-3 text-xs text-muted-text">
                   <div className="flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-status-success" />
                     <span>RCI Licensed & Vetted</span>
@@ -161,22 +135,21 @@ export default function Phase0FoundationPage() {
                 </div>
               </div>
 
-              {/* Right Column: Imagery with Floating Metrics */}
+              {/* Right Column: Imagery with Floating Badges */}
               <div className="lg:col-span-6 relative flex justify-center lg:justify-end">
                 <div className="relative w-full max-w-md aspect-[4/4.6] rounded-[2.25rem] sm:rounded-[2.75rem] overflow-hidden shadow-soft-xl border-4 border-white/90">
                   <Image
                     src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=900&q=80"
-                    alt="Warm, supportive human dialogue in therapy"
+                    alt="Compassionate, professional mental wellness dialogue"
                     fill
                     className="object-cover object-top"
                     priority
                     unoptimized
                   />
-                  {/* Subtle inner gradient shade */}
                   <div className="absolute inset-0 bg-gradient-to-t from-deep-forest/30 via-transparent to-transparent pointer-events-none" />
                 </div>
 
-                {/* Floating Metric Badge 1: Top-Right (matches reference: 85% of clients...) */}
+                {/* Floating Badge 1: 85% */}
                 <div className="absolute -top-4 -right-2 sm:-right-4 animate-calm-float z-20">
                   <FloatingStatBadge
                     percentage="85%"
@@ -185,7 +158,7 @@ export default function Phase0FoundationPage() {
                   />
                 </div>
 
-                {/* Floating Metric Badge 2: Bottom-Left (matches reference: 99% satisfaction rate...) */}
+                {/* Floating Badge 2: 99% with Avatar Stack */}
                 <div className="absolute -bottom-6 -left-2 sm:-left-6 z-20">
                   <FloatingStatBadge
                     percentage="99%"
@@ -197,7 +170,7 @@ export default function Phase0FoundationPage() {
               </div>
             </div>
 
-            {/* Bottom Partner Trust Network Bar (as seen in reference design) */}
+            {/* Bottom Partner Trust Network Bar */}
             <div className="mt-16 pt-8 border-t border-border-subtle/80">
               <p className="text-xs uppercase tracking-wider font-semibold text-muted-text mb-5 text-center sm:text-left">
                 We&apos;ve partnered with a network of trusted professionals & clinical bodies
@@ -209,7 +182,7 @@ export default function Phase0FoundationPage() {
                   { name: "NIMHANS Alumni", role: "Specialists" },
                   { name: "CBT Network", role: "Evidence Care" },
                   { name: "Expressive Arts", role: "Holistic Therapy" },
-                  { name: "MindWell India", role: "Advisory" },
+                  { name: "MindWell India", role: "Clinical Advisory" },
                 ].map((item, idx) => (
                   <div
                     key={idx}
@@ -226,13 +199,20 @@ export default function Phase0FoundationPage() {
               </div>
             </div>
           </OrganicContainer>
+
+          {/* =========================================================================
+              SECTION 2: SEARCH ENTRY
+              Directly beneath the hero container for immediate discovery.
+          ========================================================================= */}
+          <div className="mt-8">
+            <HeroSearchBar />
+          </div>
         </section>
 
         {/* =========================================================================
-            SECTION 3: FOUR CORE CONSULTATION MODES
-            (Counselling on Call, Clinical Psychology, Doorstep, In-Office)
+            SECTION 3: FOUR CORE SERVICE CARDS
         ========================================================================= */}
-        <section id="services" className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto space-y-3 mb-12">
             <span className="text-xs font-semibold uppercase tracking-widest text-deep-forest bg-pale-sage px-3.5 py-1 rounded-full">
               Flexible Care Pathways
@@ -241,7 +221,7 @@ export default function Phase0FoundationPage() {
               Therapy tailored to your comfort & pace
             </h2>
             <p className="text-sm sm:text-base text-muted-text leading-relaxed">
-              Every mind is unique. Choose the consultation mode that fits your lifestyle,
+              Every person is unique. Choose the consultation mode that fits your lifestyle,
               location, and personal privacy needs.
             </p>
           </div>
@@ -250,16 +230,16 @@ export default function Phase0FoundationPage() {
             {[
               {
                 title: "Counselling on Call",
-                mode: "CALL" as const,
+                href: "/counselling-on-call",
                 description:
-                  "Discreet, voice-only sessions when you need empathetic clarity without turning on your camera.",
+                  "Discreet, voice-only telephone sessions when you need empathetic clarity without turning on your camera.",
                 fee: "From ₹900 / session",
                 icon: <PhoneCall className="w-5 h-5 text-deep-forest" />,
                 badge: "Immediate & Discreet",
               },
               {
                 title: "Clinical Psychology",
-                mode: "ONLINE_VIDEO" as const,
+                href: "/clinical-psychologists",
                 description:
                   "Evidence-based psychotherapy and diagnostics with licensed RCI practitioners via secure video.",
                 fee: "From ₹1,400 / session",
@@ -268,7 +248,7 @@ export default function Phase0FoundationPage() {
               },
               {
                 title: "Doorstep Consultation",
-                mode: "DOORSTEP" as const,
+                href: "/doorstep-consultation",
                 description:
                   "Compassionate, verified therapists visit your home. Ideal for senior care, post-op, or mobility needs.",
                 fee: "From ₹2,200 / session",
@@ -277,7 +257,7 @@ export default function Phase0FoundationPage() {
               },
               {
                 title: "In-Office Visits",
-                mode: "IN_OFFICE" as const,
+                href: "/in-office-consultation",
                 description:
                   "Traditional in-person consultations in calm, soundproof private clinics across major metros.",
                 fee: "From ₹1,800 / session",
@@ -314,10 +294,10 @@ export default function Phase0FoundationPage() {
                     {service.fee}
                   </span>
                   <Link
-                    href="/find-a-therapist"
+                    href={service.href}
                     className="text-xs font-semibold text-deep-forest hover:text-[#3F6355] flex items-center gap-1 group"
                   >
-                    View Slots
+                    Learn More
                     <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </Link>
                 </div>
@@ -327,384 +307,536 @@ export default function Phase0FoundationPage() {
         </section>
 
         {/* =========================================================================
-            SECTION 4: FEATURED VERIFIED PROFESSIONALS (MOCK DATA COMPONENT DEMO)
-            Shows how therapist cards, credential badges, and pricing render cleanly.
+            SECTION 4: "HOW IT WORKS" — 3 SIMPLE STEPS
         ========================================================================= */}
-        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto bg-soft-sage/40 rounded-[2.5rem] my-8 border border-border-subtle/80">
+        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+          <div className="rounded-[2.5rem] bg-soft-sage/50 p-8 sm:p-12 lg:p-16 border border-border-subtle">
+            <div className="text-center max-w-2xl mx-auto space-y-3 mb-12">
+              <span className="text-xs font-semibold uppercase tracking-widest text-deep-forest bg-white px-3.5 py-1 rounded-full border border-border-subtle">
+                A Gentle, Transparent Journey
+              </span>
+              <h2 className="font-serif text-3xl sm:text-4xl text-deep-forest tracking-tight">
+                How MindMoneySoul works in 3 steps
+              </h2>
+              <p className="text-sm text-muted-text">
+                No complex forms, no clinical pressure, and no hidden subscriptions.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
+              {[
+                {
+                  step: "01",
+                  title: "Express Your Comfort Preferences",
+                  description:
+                    "Filter by language (Hindi, English, Bengali, Tamil, etc.), preferred mode (on-call audio, video, or in-person), and concern areas at your own pace.",
+                  icon: <Sparkles className="w-5 h-5 text-deep-forest" />,
+                },
+                {
+                  step: "02",
+                  title: "Choose Your Verified Professional",
+                  description:
+                    "Review transparent credentials, verified RCI registration numbers, therapeutic philosophies, and upfront session fees with zero ambiguity.",
+                  icon: <UserCheck className="w-5 h-5 text-deep-forest" />,
+                },
+                {
+                  step: "03",
+                  title: "Connect in Complete Privacy",
+                  description:
+                    "Book your preferred time slot and connect via confidential voice, encrypted video, or a welcoming clinic. We never record or store therapy conversations.",
+                  icon: <Lock className="w-5 h-5 text-deep-forest" />,
+                },
+              ].map((item, idx) => (
+                <div
+                  key={idx}
+                  className="bg-white rounded-3xl p-8 border border-border-subtle space-y-4 shadow-soft-xs relative flex flex-col justify-between"
+                >
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="w-12 h-12 rounded-2xl bg-pale-sage flex items-center justify-center text-deep-forest">
+                        {item.icon}
+                      </div>
+                      <span className="font-serif text-3xl font-light text-deep-forest/30">
+                        {item.step}
+                      </span>
+                    </div>
+                    <h3 className="font-serif text-xl text-deep-forest">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-muted-text leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+
+                  <div className="pt-4 border-t border-border-subtle/50 flex items-center gap-1.5 text-xs font-semibold text-deep-forest">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-status-success" />
+                    <span>Clear & Private</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* =========================================================================
+            SECTION 5: FEATURED VERIFIED PROFESSIONALS (MOCK DIRECTORY)
+        ========================================================================= */}
+        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div className="space-y-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-muted-text">
-                Verified Directory Preview
+                Rigorous Credentialing
               </span>
               <h2 className="font-serif text-3xl sm:text-4xl text-deep-forest tracking-tight">
                 Featured Verified Practitioners
               </h2>
               <p className="text-sm text-muted-text max-w-xl">
-                Every therapist below is verified with official clinical registry records.
+                Every practitioner below has been verified against degree records and professional licensing councils.
                 <span className="block text-[11px] text-terracotta mt-1 font-medium">
                   {MOCK_DATA_DISCLAIMER}
                 </span>
               </p>
             </div>
 
-            {/* Skeleton Toggle for Reviewing Loading States */}
-            <div className="flex items-center gap-3">
-              <Button
-                variant={showSkeleton ? "primary" : "outline"}
-                size="sm"
-                onClick={() => setShowSkeleton(!showSkeleton)}
-                className="rounded-full text-xs"
-              >
-                {showSkeleton ? "Show Live Profiles" : "Simulate Skeleton Loading"}
+            <Link href="/find-a-therapist">
+              <Button variant="outline" className="rounded-full text-xs gap-1.5">
+                <span>View All Practitioners</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </Button>
-            </div>
+            </Link>
           </div>
 
-          {/* Directory Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {showSkeleton ? (
-              <>
-                <TherapistCardSkeleton />
-                <TherapistCardSkeleton />
-                <TherapistCardSkeleton />
-              </>
-            ) : (
-              MOCK_PROFESSIONALS.map((therapist) => (
-                <Card
-                  key={therapist.id}
-                  hoverEffect
-                  className="bg-white border-border-subtle flex flex-col justify-between"
-                >
-                  <CardHeader className="space-y-4">
-                    <div className="flex items-start gap-4">
-                      <div className="relative w-16 h-16 rounded-2xl overflow-hidden shrink-0 border border-border-subtle shadow-soft-xs">
-                        <Image
-                          src={therapist.avatarUrl}
-                          alt={therapist.fullName}
-                          fill
-                          className="object-cover"
-                          unoptimized
+            {MOCK_PROFESSIONALS.slice(0, 3).map((therapist) => (
+              <Card
+                key={therapist.id}
+                hoverEffect
+                className="bg-white border-border-subtle flex flex-col justify-between"
+              >
+                <CardHeader className="space-y-4">
+                  <div className="flex items-start gap-4">
+                    <div className="relative w-16 h-16 rounded-2xl overflow-hidden shrink-0 border border-border-subtle shadow-soft-xs">
+                      <Image
+                        src={therapist.avatarUrl}
+                        alt={therapist.fullName}
+                        fill
+                        className="object-cover"
+                        unoptimized
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-serif text-xl font-normal text-deep-forest truncate">
+                        {therapist.fullName}
+                      </h4>
+                      <p className="text-xs font-medium text-[#3F6355]">
+                        {therapist.title} &bull; {therapist.experienceYears}+ yrs exp
+                      </p>
+                      <div className="mt-1">
+                        <VerificationBadge
+                          status={therapist.verificationStatus}
+                          isRci={therapist.isRciRegistered}
+                          rciNumber={therapist.rciNumber}
                         />
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <h4 className="font-serif text-xl font-normal text-deep-forest truncate">
-                            {therapist.fullName}
-                          </h4>
-                        </div>
-                        <p className="text-xs font-medium text-[#3F6355]">
-                          {therapist.title} &bull; {therapist.experienceYears}+ yrs exp
-                        </p>
-                        <div className="mt-1">
-                          <VerificationBadge
-                            status={therapist.verificationStatus}
-                            isRci={therapist.isRciRegistered}
-                            rciNumber={therapist.rciNumber}
-                          />
-                        </div>
-                      </div>
                     </div>
+                  </div>
 
-                    <p className="text-xs text-muted-text line-clamp-2 leading-relaxed">
-                      {therapist.bio}
-                    </p>
+                  <p className="text-xs text-muted-text line-clamp-2 leading-relaxed">
+                    {therapist.bio}
+                  </p>
 
-                    <div className="space-y-2 pt-2">
-                      <div className="text-[11px] font-medium text-stone-500">
-                        Languages:{" "}
-                        <span className="text-ink font-semibold">
-                          {therapist.languages.join(", ")}
+                  <div className="space-y-2 pt-2">
+                    <div className="text-[11px] font-medium text-stone-500">
+                      Languages:{" "}
+                      <span className="text-ink font-semibold">
+                        {therapist.languages.join(", ")}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {therapist.specialties.map((spec, i) => (
+                        <span
+                          key={i}
+                          className="text-[10px] bg-soft-sage text-deep-forest px-2 py-0.5 rounded-full border border-border-subtle"
+                        >
+                          {spec}
                         </span>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {therapist.specialties.map((spec, i) => (
-                          <span
-                            key={i}
-                            className="text-[10px] bg-soft-sage text-deep-forest px-2 py-0.5 rounded-full border border-border-subtle"
-                          >
-                            {spec}
-                          </span>
-                        ))}
-                      </div>
+                      ))}
                     </div>
-                  </CardHeader>
+                  </div>
+                </CardHeader>
 
-                  <CardFooter className="flex-col items-stretch pt-4 border-t border-border-subtle/50 space-y-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <div>
-                        <span className="text-muted-text">Starting fee: </span>
-                        <strong className="text-deep-forest text-sm">
-                          {formatINR(therapist.startingFee)}
-                        </strong>
-                      </div>
-                      <div className="flex items-center gap-1 text-[11px] text-muted-text">
-                        <Calendar className="w-3.5 h-3.5 text-status-success" />
-                        <span>{therapist.nextAvailableSlot}</span>
-                      </div>
+                <CardFooter className="flex-col items-stretch pt-4 border-t border-border-subtle/50 space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <div>
+                      <span className="text-muted-text">Starting fee: </span>
+                      <strong className="text-deep-forest text-sm">
+                        {formatINR(therapist.startingFee)}
+                      </strong>
                     </div>
+                    <div className="flex items-center gap-1 text-[11px] text-muted-text">
+                      <Calendar className="w-3.5 h-3.5 text-status-success" />
+                      <span>{therapist.nextAvailableSlot}</span>
+                    </div>
+                  </div>
 
-                    <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <Link href={`/therapists/${therapist.slug}`}>
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => triggerToast("info")}
-                        className="rounded-xl text-xs"
+                        className="w-full rounded-xl text-xs"
                       >
                         View Profile
                       </Button>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => triggerToast("success")}
-                        className="rounded-xl text-xs"
-                      >
-                        Book Slot
-                      </Button>
-                    </div>
-                  </CardFooter>
-                </Card>
-              ))
-            )}
+                    </Link>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => openBookingDemo(therapist.fullName)}
+                      className="rounded-xl text-xs"
+                    >
+                      Book Slot
+                    </Button>
+                  </div>
+                </CardFooter>
+              </Card>
+            ))}
           </div>
         </section>
 
         {/* =========================================================================
-            SECTION 5: INTERACTIVE COMPONENT & DESIGN SYSTEM SANDBOX
-            Validates buttons, inputs, modals, toasts, empty states, and tokens.
+            SECTION 6: CONCERN CATEGORIES
+        ========================================================================= */}
+        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto bg-soft-sage/30 rounded-[2.5rem] my-8 border border-border-subtle/60">
+          <div className="text-center max-w-2xl mx-auto space-y-3 mb-12">
+            <span className="text-xs font-semibold uppercase tracking-widest text-deep-forest bg-white px-3.5 py-1 rounded-full border border-border-subtle">
+              Find Support for Your Reality
+            </span>
+            <h2 className="font-serif text-3xl sm:text-4xl text-deep-forest tracking-tight">
+              Explore areas of emotional wellness
+            </h2>
+            <p className="text-sm text-muted-text">
+              We never label or diagnose you. Explore evidence-based approaches to common human experiences.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {MOCK_CONCERN_CATEGORIES.map((concern) => (
+              <Link
+                key={concern.id}
+                href={`/concerns/${concern.slug}`}
+                className="group block"
+              >
+                <div className="p-6 rounded-3xl bg-white border border-border-subtle hover:border-deep-forest/40 transition-all duration-200 shadow-soft-xs hover:shadow-soft-md h-full flex flex-col justify-between">
+                  <div className="space-y-3">
+                    <div className="w-10 h-10 rounded-2xl bg-pale-sage flex items-center justify-center text-deep-forest group-hover:bg-deep-forest group-hover:text-warm-ivory transition-colors">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <h3 className="font-serif text-xl text-deep-forest group-hover:text-[#3F6355] transition-colors">
+                      {concern.name}
+                    </h3>
+                    <p className="text-xs text-muted-text leading-relaxed">
+                      {concern.shortDescription}
+                    </p>
+                  </div>
+
+                  <div className="pt-4 mt-4 border-t border-border-subtle/50 flex items-center justify-between text-xs font-semibold text-deep-forest">
+                    <span>Explore care approach</span>
+                    <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* =========================================================================
+            SECTION 7: TRUST & VERIFICATION EXPLANATION
+        ========================================================================= */}
+        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-5 space-y-6">
+              <span className="text-xs font-semibold uppercase tracking-widest text-deep-forest bg-pale-sage px-3.5 py-1 rounded-full">
+                Safe & Regulated Care
+              </span>
+              <h2 className="font-serif text-3xl sm:text-4xl text-deep-forest tracking-tight">
+                Our uncompromising standard for clinical verification
+              </h2>
+              <p className="text-sm text-muted-text leading-relaxed">
+                In India, the title &apos;therapist&apos; is frequently used without clear licensing.
+                MindMoneySoul was built to establish absolute consumer clarity:
+              </p>
+
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl bg-white border border-border-subtle shadow-soft-xs space-y-1">
+                  <div className="flex items-center gap-2 font-semibold text-deep-forest text-sm">
+                    <ShieldCheck className="w-4 h-4 text-status-success" />
+                    <span>RCI Licensure Verification</span>
+                  </div>
+                  <p className="text-xs text-muted-text">
+                    Clinical Psychologists must hold an M.Phil from an RCI-recognized medical institution and an active Central Rehabilitation Register (CRR) number.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white border border-border-subtle shadow-soft-xs space-y-1">
+                  <div className="flex items-center gap-2 font-semibold text-deep-forest text-sm">
+                    <Lock className="w-4 h-4 text-deep-forest" />
+                    <span>Zero Session Recording Policy</span>
+                  </div>
+                  <p className="text-xs text-muted-text">
+                    We do not record, transcribe, or store audio/video sessions. Your consultations exist strictly between you and your professional.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white border border-border-subtle shadow-soft-xs space-y-1">
+                  <div className="flex items-center gap-2 font-semibold text-deep-forest text-sm">
+                    <HeartHandshake className="w-4 h-4 text-terracotta" />
+                    <span>No Algorithmic Diagnosis</span>
+                  </div>
+                  <p className="text-xs text-muted-text">
+                    We never use AI to diagnose you or label clinical severity. Recommendations are strictly preference-filtered and non-prescriptive.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <div className="relative rounded-[2.5rem] bg-gradient-to-br from-soft-sage to-pale-sage p-8 sm:p-12 border border-border-subtle">
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between pb-6 border-b border-deep-forest/10">
+                    <h3 className="font-serif text-2xl text-deep-forest">
+                      Verification Checklist
+                    </h3>
+                    <Badge variant="success">100% Manual Vetting</Badge>
+                  </div>
+
+                  <div className="space-y-3.5 text-xs text-ink/80">
+                    {[
+                      "Identity verification with official Indian government ID (Aadhaar / PAN)",
+                      "Post-graduate degree certificate verification from accredited universities",
+                      "RCI Central Rehabilitation Register lookup for all Clinical Psychologists",
+                      "Verification of clinic premises for In-Office consultation listings",
+                      "Mandatory signed agreement adhering to the Mental Healthcare Act 2017",
+                      "Transparent flat-fee display with zero hidden platform surprise surcharges",
+                    ].map((check, i) => (
+                      <div key={i} className="flex items-start gap-3">
+                        <CheckCircle2 className="w-4 h-4 text-status-success shrink-0 mt-0.5" />
+                        <span>{check}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-6 border-t border-deep-forest/10 flex items-center justify-between">
+                    <span className="text-xs text-muted-text">
+                      Are you a qualified psychologist or counsellor?
+                    </span>
+                    <Link href="/contact">
+                      <Button variant="outline" size="sm" className="rounded-xl text-xs bg-white">
+                        Apply to Join Directory
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* =========================================================================
+            SECTION 8: TESTIMONIALS (CLEARLY LABELED PLACEHOLDER SAMPLE DATA)
         ========================================================================= */}
         <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto space-y-3 mb-12">
             <span className="text-xs font-semibold uppercase tracking-widest text-deep-forest bg-pale-sage px-3.5 py-1 rounded-full">
-              Phase 0 Design System Inspection
+              Client Perspectives
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl text-deep-forest tracking-tight">
-              Interactive Component Sandbox
+              Stories of relief, clarity & grounding
             </h2>
-            <p className="text-sm text-muted-text">
-              Test all reusable primitives, keyboard focus outlines, toast notifications,
-              modals, inputs, and state behaviors built for MindMoneySoul.
+            <p className="text-xs text-terracotta font-medium">
+              Sample placeholder testimonials for development & interaction preview only. No fake real reviews are depicted.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Left Sandbox: Buttons & Badges */}
-            <Card className="p-6 sm:p-8 bg-white border-border-subtle space-y-6">
-              <h3 className="font-serif text-xl text-deep-forest border-b border-border-subtle/80 pb-3">
-                Buttons & Feedback Triggers
-              </h3>
-
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    variant="primary"
-                    onClick={() => triggerToast("success")}
-                  >
-                    Primary Button
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={() => triggerToast("info")}
-                  >
-                    Secondary
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => triggerToast("warning")}
-                  >
-                    Outline
-                  </Button>
-                  <Button
-                    variant="terracotta"
-                    onClick={() => triggerToast("warning")}
-                  >
-                    Terracotta Accent
-                  </Button>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {MOCK_TESTIMONIALS.map((test) => (
+              <div
+                key={test.id}
+                className="bg-white rounded-3xl p-6 sm:p-8 border border-border-subtle flex flex-col justify-between space-y-6 shadow-soft-xs"
+              >
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-deep-forest">
+                      {test.concernCategory}
+                    </span>
+                    <span className="text-[10px] text-muted-text uppercase tracking-wider bg-soft-sage px-2 py-0.5 rounded-full">
+                      {test.modeUsed} Mode
+                    </span>
+                  </div>
+                  <p className="text-sm text-ink/80 leading-relaxed italic">
+                    &ldquo;{test.quote}&rdquo;
+                  </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    isLoading={isButtonLoading}
-                    onClick={() => {
-                      setIsButtonLoading(true);
-                      setTimeout(() => setIsButtonLoading(false), 2000);
-                    }}
-                  >
-                    {isButtonLoading ? "Processing" : "Test Loading State"}
-                  </Button>
+                <div className="pt-4 border-t border-border-subtle/50 flex items-center justify-between">
+                  <div>
+                    <h5 className="font-semibold text-xs text-deep-forest">
+                      {test.clientAlias}
+                    </h5>
+                    <p className="text-[11px] text-muted-text">{test.city}</p>
+                  </div>
+                  <span className="text-[10px] text-stone-400">Sample Preview</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* =========================================================================
+            SECTION 9: MENTAL WELLNESS ARTICLES
+        ========================================================================= */}
+        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto bg-soft-sage/30 rounded-[2.5rem] my-8 border border-border-subtle/60">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+            <div className="space-y-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-text">
+                Evidence-Based Psychoeducation
+              </span>
+              <h2 className="font-serif text-3xl sm:text-4xl text-deep-forest tracking-tight">
+                Mental Wellness Articles & Guides
+              </h2>
+              <p className="text-sm text-muted-text">
+                Thoughtful, clinician-authored articles to help you understand your emotional world.
+              </p>
+            </div>
+            <Link href="/blog">
+              <Button variant="outline" className="rounded-full text-xs gap-1.5">
+                <span>View Library</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {MOCK_ARTICLES.map((article) => (
+              <Link
+                key={article.id}
+                href={`/blog/${article.slug}`}
+                className="group block"
+              >
+                <div className="bg-white rounded-3xl overflow-hidden border border-border-subtle hover:border-deep-forest/40 transition-all duration-200 shadow-soft-xs hover:shadow-soft-md h-full flex flex-col justify-between">
+                  <div>
+                    <div className="relative aspect-[16/10] w-full overflow-hidden">
+                      <Image
+                        src={article.coverImage}
+                        alt={article.title}
+                        fill
+                        className="object-cover group-hover:scale-105 transition-transform duration-300"
+                        unoptimized
+                      />
+                      <div className="absolute top-3 left-3">
+                        <span className="px-3 py-1 rounded-full text-[10px] font-semibold bg-white/90 backdrop-blur-sm text-deep-forest shadow-soft-xs">
+                          {article.category}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-6 space-y-3">
+                      <div className="flex items-center gap-3 text-[11px] text-muted-text">
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {article.readTimeMinutes} min read
+                        </span>
+                        <span>&bull;</span>
+                        <span>{article.publishedDate}</span>
+                      </div>
+
+                      <h3 className="font-serif text-xl text-deep-forest group-hover:text-[#3F6355] transition-colors leading-snug">
+                        {article.title}
+                      </h3>
+
+                      <p className="text-xs text-muted-text line-clamp-2 leading-relaxed">
+                        {article.excerpt}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="p-6 pt-0 border-t border-border-subtle/50 mt-4 flex items-center justify-between text-xs font-semibold text-deep-forest">
+                    <span>Read Article</span>
+                    <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* =========================================================================
+            SECTION 10: FAQ & REASSURING CTA
+        ========================================================================= */}
+        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+          <div className="text-center space-y-3 mb-10">
+            <span className="text-xs font-semibold uppercase tracking-widest text-deep-forest bg-pale-sage px-3.5 py-1 rounded-full">
+              Frequently Asked Questions
+            </span>
+            <h2 className="font-serif text-3xl sm:text-4xl text-deep-forest tracking-tight">
+              Common questions about beginning therapy
+            </h2>
+            <p className="text-sm text-muted-text">
+              Clear, transparent answers about our verification standards, privacy, and booking.
+            </p>
+          </div>
+
+          <FaqAccordion items={MOCK_FAQS} />
+
+          {/* Reassuring Final CTA Banner */}
+          <div className="mt-16 rounded-[2.5rem] bg-deep-forest text-warm-ivory p-8 sm:p-12 text-center space-y-6 shadow-soft-xl relative overflow-hidden">
+            <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sage/10 blur-2xl pointer-events-none" />
+            <div className="relative z-10 max-w-xl mx-auto space-y-4">
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-medium text-sage">
+                <Sparkles className="w-3.5 h-3.5" />
+                Take Your First Gentle Step
+              </span>
+              <h3 className="font-serif text-2xl sm:text-4xl font-normal tracking-tight">
+                You don&apos;t have to navigate everything alone.
+              </h3>
+              <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
+                Connect with an empathetic, certified professional who listens with patience and evidence-based understanding.
+              </p>
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                <Link href="/find-a-therapist">
                   <Button
                     variant="pill-action"
-                    size="sm"
-                    avatarSrc="https://images.unsplash.com/photo-1594824813589-a2995914fa61?auto=format&fit=crop&w=150&q=80"
-                    onClick={() => setIsModalOpen(true)}
+                    size="lg"
+                    avatarSrc="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=150&q=80"
+                    className="bg-white text-deep-forest hover:bg-warm-ivory"
                   >
-                    Pill Action (Open Modal)
+                    <span>Browse Verified Therapists</span>
+                    <ArrowRight className="w-4 h-4 ml-1" />
                   </Button>
-                </div>
-              </div>
-
-              {/* Badges Preview */}
-              <div className="pt-4 border-t border-border-subtle/80 space-y-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-text">
-                  Design Tokens & Badges
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <VerificationBadge status="APPROVED" isRci={true} rciNumber="A19842-RCI" />
-                  <VerificationBadge status="APPROVED" isRci={false} />
-                  <VerificationBadge status="UNDER_REVIEW" />
-                  <ModeBadge mode="ONLINE_VIDEO" />
-                  <ModeBadge mode="CALL" />
-                  <ModeBadge mode="DOORSTEP" />
-                  <ModeBadge mode="IN_OFFICE" />
-                </div>
-              </div>
-            </Card>
-
-            {/* Right Sandbox: Inputs & Form Controls */}
-            <Card className="p-6 sm:p-8 bg-white border-border-subtle space-y-6">
-              <h3 className="font-serif text-xl text-deep-forest border-b border-border-subtle/80 pb-3">
-                Form Inputs & Filter Primitives
-              </h3>
-
-              <div className="space-y-4">
-                <Input
-                  label="Search Concern or Specialization"
-                  placeholder="e.g. Anxiety, Burnout, Sleep..."
-                  startIcon={<Search className="w-4 h-4" />}
-                  helperText="Search across 40+ structured non-clinical concern areas"
-                />
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Select
-                    label="Preferred Language"
-                    options={[
-                      { value: "all", label: "All Languages" },
-                      { value: "hi", label: "Hindi (हिंदी)" },
-                      { value: "en", label: "English" },
-                      { value: "bn", label: "Bengali (বাংলা)" },
-                      { value: "ta", label: "Tamil (தமிழ்)" },
-                      { value: "mr", label: "Marathi (मराठी)" },
-                    ]}
-                  />
-                  <Select
-                    label="Consultation Mode"
-                    options={[
-                      { value: "all", label: "Any Mode" },
-                      { value: "online", label: "Online Video" },
-                      { value: "call", label: "Counselling on Call" },
-                      { value: "doorstep", label: "Doorstep Visit" },
-                      { value: "office", label: "In-Clinic Office" },
-                    ]}
-                  />
-                </div>
-
-                <Input
-                  label="Demonstration Error Field"
-                  defaultValue="Invalid input text"
-                  error="This demonstrates the accessible WCAG error state styling"
-                />
-              </div>
-            </Card>
-          </div>
-
-          {/* Color Palette Tokens Preview Swatches */}
-          <div className="mt-12 p-6 sm:p-8 rounded-3xl bg-white border border-border-subtle shadow-soft-xs">
-            <h3 className="font-serif text-xl text-deep-forest mb-4">
-              MindMoneySoul Color Palette & Design Tokens
-            </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 text-xs">
-              {[
-                { name: "Warm Ivory", hex: "#FAF7F2", bg: "bg-warm-ivory", text: "text-ink", border: true },
-                { name: "Deep Forest", hex: "#24483F", bg: "bg-deep-forest", text: "text-white" },
-                { name: "Sage", hex: "#9BAF9F", bg: "bg-sage", text: "text-deep-forest" },
-                { name: "Pale Sage", hex: "#E8EFE9", bg: "bg-pale-sage", text: "text-deep-forest", border: true },
-                { name: "Soft Sage", hex: "#F3F6F3", bg: "bg-soft-sage", text: "text-deep-forest", border: true },
-                { name: "Muted Terracotta", hex: "#C98268", bg: "bg-terracotta", text: "text-white" },
-                { name: "Ink / Body Text", hex: "#27332F", bg: "bg-ink", text: "text-white" },
-              ].map((token, i) => (
-                <div
-                  key={i}
-                  className="space-y-1.5 p-3 rounded-2xl border border-border-subtle/80 bg-stone-50/50"
-                >
-                  <div
-                    className={`h-12 w-full rounded-xl ${token.bg} ${
-                      token.border ? "border border-border-subtle" : ""
-                    } shadow-soft-xs flex items-center justify-center font-mono text-[10px] ${token.text}`}
+                </Link>
+                <Link href="/safety">
+                  <Button
+                    variant="outline"
+                    size="md"
+                    className="rounded-full text-warm-ivory border-white/30 hover:bg-white/10"
                   >
-                    {token.hex}
-                  </div>
-                  <div className="font-semibold text-deep-forest text-xs">{token.name}</div>
-                </div>
-              ))}
+                    Crisis Helplines
+                  </Button>
+                </Link>
+              </div>
             </div>
-          </div>
-
-          {/* Empty State Preview */}
-          <div className="mt-8">
-            <EmptyState
-              title="No Appointments Scheduled"
-              description="When you book your first therapy or counselling session, it will be organized here with private joining details."
-              actionLabel="Browse Verified Directory"
-              onAction={() => triggerToast("info")}
-            />
           </div>
         </section>
       </main>
 
-      {/* Interactive Modal Component Demo */}
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title="MindMoneySoul Foundation Architecture"
-        description="Phase 0 Design System & Architecture Review"
-      >
-        <div className="space-y-4 text-sm text-ink/80 leading-relaxed">
-          <p>
-            This interactive dialog demonstrates the accessible <strong>Modal</strong> component
-            with smooth backdrop blur, keyboard ESC dismissal, and focus trapping.
-          </p>
-          <div className="p-4 rounded-2xl bg-soft-sage border border-border-subtle space-y-2">
-            <h4 className="font-semibold text-deep-forest text-xs uppercase tracking-wider">
-              Phase 0 Deliverables Summary:
-            </h4>
-            <ul className="list-disc pl-5 space-y-1 text-xs text-muted-text">
-              <li>Next.js 16 App Router + React 19 + TypeScript strict mode</li>
-              <li>Tailwind CSS v4 theme with warm ivory, sage, deep forest, and terracotta tokens</li>
-              <li>Organic framing container matching the reference design layout</li>
-              <li>Reusable buttons, inputs, selects, badges, cards, modals, toasts, and skeletons</li>
-              <li>Strictly segregated mock data layer with realistic Indian qualifications (RCI)</li>
-              <li>Permanent crisis disclaimer with Tele-MANAS (14416) hotline visibility</li>
-            </ul>
-          </div>
-          <div className="flex justify-end pt-2">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setIsModalOpen(false);
-                triggerToast("success");
-              }}
-            >
-              Acknowledge & Close
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      {/* Reusable Intentional Action Modal for No Dead CTAs */}
+      <DemoActionModal
+        isOpen={demoModalOpen}
+        onClose={() => setDemoModalOpen(false)}
+        therapistName={selectedTherapistForDemo}
+      />
 
-      {/* Floating Interactive Toast */}
-      {activeToast && (
-        <div className="fixed bottom-6 right-6 z-50">
-          <Toast
-            type={activeToast.type}
-            title={activeToast.title}
-            message={activeToast.message}
-            onClose={() => setActiveToast(null)}
-          />
-        </div>
-      )}
-
-      {/* 6. Empathetic Global Footer */}
+      {/* 11. Empathetic Global Footer */}
       <Footer />
     </div>
   );

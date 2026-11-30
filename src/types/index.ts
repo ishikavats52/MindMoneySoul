@@ -1,6 +1,6 @@
 /**
  * MindMoneySoul Core Domain Types & Interfaces
- * Phase 0 Specification
+ * Phase 1 Specification
  */
 
 export type UserRole = "CUSTOMER" | "PROFESSIONAL" | "ADMIN" | "SUPER_ADMIN";
@@ -37,8 +37,11 @@ export interface ConcernCategory {
   name: string;
   slug: string;
   shortDescription: string;
+  longDescription?: string;
   iconName: string;
   popular: boolean;
+  commonExperiences?: string[];
+  evidenceApproaches?: string[];
 }
 
 export interface ProfessionalServiceOffering {
@@ -80,6 +83,8 @@ export interface ProfessionalProfile {
   reviewCount: number;
   startingFee: number;
   nextAvailableSlot: string;
+  officeAddress?: string;
+  doorstepCoverage?: string[];
   isMock: true;
 }
 
@@ -101,4 +106,39 @@ export interface AppointmentRecord {
   concernCategory: string;
   notes?: string;
   isMock: true;
+}
+
+export interface Article {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  category: string;
+  authorName: string;
+  authorRole: string;
+  authorAvatar: string;
+  readTimeMinutes: number;
+  publishedDate: string;
+  coverImage: string;
+  tags: string[];
+  isMock: true;
+}
+
+export interface FAQItem {
+  id: string;
+  category: "General" | "Sessions & Modes" | "Verification & Privacy" | "Crisis & Safety";
+  question: string;
+  answer: string;
+}
+
+export interface TestimonialItem {
+  id: string;
+  clientAlias: string;
+  city: string;
+  concernCategory: string;
+  quote: string;
+  modeUsed: ConsultationMode;
+  therapistDesignation: string;
+  isPlaceholderSample: true;
 }
