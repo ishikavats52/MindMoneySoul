@@ -114,10 +114,10 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/admin/login"
+                  href="/professional/login"
                   className="hover:text-warm-ivory transition-colors"
                 >
-                  Admin Access
+                  Practitioner Login
                 </Link>
               </li>
               <li>

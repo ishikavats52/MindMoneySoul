@@ -1,0 +1,259 @@
+// MindMoneySoul Database Schema
+// Local Dev: SQLite | Production Target: PostgreSQL (swap provider = "postgresql")
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  PROFESSIONAL
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum OtpChannel {
+  EMAIL
+  PHONE
+}
+
+enum OtpPurpose {
+  SIGN_UP
+  SIGN_IN
+}
+
+enum VerificationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  NEEDS_MORE_INFO
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum CredentialType {
+  DEGREE
+  RCI_CERTIFICATE
+  IDENTITY_PROOF
+  CLINIC_PROOF
+}
+
+enum CredentialStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum ConsultationMode {
+  CALL
+  ONLINE_VIDEO
+  IN_OFFICE
+  DOORSTEP
+}
+
+enum BookingStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+model User {
+  id            String   @id @default(cuid())
+  role          UserRole @default(CUSTOMER)
+  name          String
+  email         String?  @unique
+  phone         String?  @unique
+  passwordHash  String?
+  emailVerified Boolean  @default(false)
+  phoneVerified Boolean  @default(false)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  customerProfile     CustomerProfile?
+  professionalProfile ProfessionalProfile?
+  consentRecords      ConsentRecord[]
+  customerBookings    Booking[]            @relation("CustomerBookings")
+  auditLogs           AdminAuditLog[]
+}
+
+model OtpChallenge {
+  id          String     @id @default(cuid())
+  identifier  String
+  channel     OtpChannel
+  purpose     OtpPurpose
+  codeHash    String
+  attempts    Int        @default(0)
+  maxAttempts Int        @default(5)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@index([identifier, purpose, createdAt])
+}
+
+model CustomerProfile {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  ageConfirmed          Boolean  @default(false)
+  preferredLanguage     String   @default("English")
+  city                  String?
+  timezone              String   @default("Asia/Kolkata")
+  preferredGender       String?
+  preferredMode         String?
+  budgetMaxInINR        Int?
+  communicationStyle    String?
+  concernCategories     String   @default("[]") // JSON array of selected concern names
+  concernSummaryPrivate String?  // Restricted access: never displayed on shared-screen dashboards
+  onboardingCompleted   Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ConsentRecord {
+  id                   String   @id @default(cuid())
+  userId               String
+  policyVersion        String   @default("2026-11-30")
+  termsVersion         String   @default("2026-11-30")
+  acceptedPrivacy      Boolean  @default(true)
+  acceptedTerms        Boolean  @default(true)
+  acceptedNonEmergency Boolean  @default(true)
+  ipAddress            String?
+  userAgent            String?
+  createdAt            DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ProfessionalProfile {
+  id                   String             @id @default(cuid())
+  userId               String             @unique
+  slug                 String             @unique
+  fullName             String
+  designation          String
+  avatarUrl            String?
+  experienceYears      Int                @default(1)
+  qualificationSummary String
+  bio                  String
+  therapeuticApproach  String
+  languages            String             @default("[]") // JSON array
+  specialties          String             @default("[]") // JSON array
+  city                 String
+  officeAddress        String?
+  doorstepCoverage     String             @default("[]") // JSON array
+  privateHomeAddress   String?            // Never exposed publicly
+  isRciRegistered      Boolean            @default(false)
+  rciNumber            String?
+  startingFeeInINR     Int                @default(1200)
+  nextAvailableSlot    String             @default("By Appointment")
+  verificationStatus   VerificationStatus @default(SUBMITTED)
+  adminReviewNote      String?
+  verifiedAt           DateTime?
+  verifiedByAdminId    String?
+  isSampleProfile      Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services          ServiceOffering[]
+  credentials       Credential[]
+  availabilityRules AvailabilityRule[]
+  bookings          Booking[]          @relation("ProfessionalBookings")
+
+  @@index([verificationStatus, city])
+}
+
+model ServiceOffering {
+  id              String           @id @default(cuid())
+  professionalId  String
+  mode            ConsultationMode
+  title           String
+  durationMinutes Int              @default(50)
+  feeInINR        Int
+  description     String
+  availableDays   String           @default("[]") // JSON array
+  isActive        Boolean          @default(true)
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+}
+
+model Credential {
+  id                 String           @id @default(cuid())
+  professionalId     String
+  type               CredentialType
+  title              String
+  institution        String?
+  registrationNumber String?
+  yearOfCompletion   Int?
+  fileName           String
+  mimeType           String
+  fileSizeBytes      Int
+  storageKey         String
+  fileData           Bytes?           // Enables private cross-app document preview across separate Web & Admin Vercel deployments
+  status             CredentialStatus @default(PENDING)
+  reviewNote         String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+}
+
+model AvailabilityRule {
+  id                  String   @id @default(cuid())
+  professionalId      String
+  dayOfWeek           String
+  startTime           String
+  endTime             String
+  slotDurationMinutes Int      @default(50)
+  bufferMinutes       Int      @default(10)
+  modes               String   @default("[]") // JSON array
+  isActive            Boolean  @default(true)
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+}
+
+model Booking {
+  id              String           @id @default(cuid())
+  bookingRef      String           @unique
+  customerId      String
+  professionalId  String
+  mode            ConsultationMode
+  scheduledDate   String
+  scheduledTime   String
+  durationMinutes Int              @default(50)
+  feeInINR        Int
+  concernCategory String?
+  status          BookingStatus    @default(CONFIRMED)
+  notes           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  customer     User                @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Cascade)
+  professional ProfessionalProfile @relation("ProfessionalBookings", fields: [professionalId], references: [id], onDelete: Cascade)
+}
+
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String
+  actorEmail  String
+  action      String
+  targetType  String
+  targetId    String
+  summary     String
+  metadata    String?  // JSON string
+  createdAt   DateTime @default(now())
+
+  actor User @relation(fields: [actorUserId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}

@@ -4,12 +4,42 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { Menu, X, Sparkles } from "lucide-react";
+import { Menu, X, Sparkles, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
-export function Header() {
+interface ActiveUserSummary {
+  id: string;
+  name: string;
+  role: "CUSTOMER" | "PROFESSIONAL";
+  professionalProfile?: { verificationStatus: string } | null;
+}
+
+function HeaderInner() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [activeUser, setActiveUser] = React.useState<ActiveUserSummary | null>(null);
+
+  React.useEffect(() => {
+    let mounted = true;
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (mounted && data?.user) {
+          setActiveUser(data.user);
+        }
+      })
+      .catch(() => { });
+    return () => {
+      mounted = false;
+    };
+  }, [pathname]);
+
+  const dashboardHref =
+    activeUser?.role === "PROFESSIONAL"
+      ? activeUser.professionalProfile?.verificationStatus === "APPROVED"
+        ? "/professional/dashboard"
+        : "/professional/application-status"
+      : "/dashboard";
 
   const navLinks = [
     { label: "Home", href: "/" },
@@ -42,7 +72,7 @@ export function Header() {
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-ink/80">
+        <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-ink/80">
           {navLinks.map((link) => {
             const isActive = pathname === link.href;
             return (
@@ -64,19 +94,35 @@ export function Header() {
         </nav>
 
         {/* Action Buttons */}
-        <div className="hidden sm:flex items-center gap-3">
-          <Link href="/auth/sign-in">
-            <Button variant="ghost" size="sm">
-              Sign In
-            </Button>
-          </Link>
+        <div className="hidden sm:flex items-center gap-2.5">
+          {activeUser ? (
+            <Link href={dashboardHref}>
+              <Button variant="secondary" size="sm" className="rounded-full gap-1.5">
+                <UserCheck className="w-3.5 h-3.5 text-status-success" />
+                <span>{activeUser.name.split(" ")[0]}&apos;s Portal</span>
+              </Button>
+            </Link>
+          ) : (
+            <>
+              <Link href="/auth/sign-in">
+                <Button variant="ghost" size="sm">
+                  Sign In
+                </Button>
+              </Link>
+              <Link href="/professional/register">
+                <Button variant="secondary" size="sm" className="rounded-full px-4 text-xs">
+                  For Psychologists
+                </Button>
+              </Link>
+            </>
+          )}
           <Link href="/find-a-therapist">
             <Button
               variant="outline"
               size="md"
-              className="rounded-full px-6 border-deep-forest/40 hover:border-deep-forest text-deep-forest hover:bg-deep-forest hover:text-warm-ivory transition-all shadow-soft-xs"
+              className="rounded-full px-5 border-deep-forest/40 hover:border-deep-forest text-deep-forest hover:bg-deep-forest hover:text-warm-ivory transition-all shadow-soft-xs"
             >
-              Get in touch
+              Find Support
             </Button>
           </Link>
         </div>
@@ -107,15 +153,38 @@ export function Header() {
             ))}
           </div>
           <div className="pt-4 border-t border-border-subtle flex flex-col gap-2.5">
-            <Link
-              href="/auth/sign-in"
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full"
-            >
-              <Button variant="outline" className="w-full rounded-2xl">
-                Sign In
-              </Button>
-            </Link>
+            {activeUser ? (
+              <Link
+                href={dashboardHref}
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full"
+              >
+                <Button variant="secondary" className="w-full rounded-2xl">
+                  Go to {activeUser.name.split(" ")[0]}&apos;s Portal
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/auth/sign-in"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full"
+                >
+                  <Button variant="outline" className="w-full rounded-2xl">
+                    Client Sign In (OTP)
+                  </Button>
+                </Link>
+                <Link
+                  href="/professional/register"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full"
+                >
+                  <Button variant="secondary" className="w-full rounded-2xl">
+                    Psychologist Registration
+                  </Button>
+                </Link>
+              </>
+            )}
             <Link
               href="/find-a-therapist"
               onClick={() => setMobileMenuOpen(false)}
@@ -129,5 +198,17 @@ export function Header() {
         </div>
       )}
     </header>
+  );
+}
+
+export function Header() {
+  return (
+    <React.Suspense
+      fallback={
+        <header className="sticky top-0 z-40 w-full h-20 bg-warm-ivory/90 backdrop-blur-md border-b border-border-subtle/60" />
+      }
+    >
+      <HeaderInner />
+    </React.Suspense>
   );
 }

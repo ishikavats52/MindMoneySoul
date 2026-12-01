@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
   Calendar,
@@ -14,13 +15,17 @@ import {
   Building,
   Home,
   FileCheck2,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 
-import { DemoActionModal } from "@/components/shared/DemoActionModal";
+import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { VerificationBadge } from "@/components/ui/Badge";
 import { ProfessionalProfile } from "@/types";
 import { formatINR } from "@/lib/utils";
+
+const SLOT_TIMES = ["10:30 AM", "12:00 PM", "3:30 PM", "5:00 PM", "6:30 PM"];
 
 export function TherapistProfileClient({
   therapist,
@@ -29,15 +34,57 @@ export function TherapistProfileClient({
   therapist: ProfessionalProfile;
   disclaimer: string;
 }) {
+  const router = useRouter();
   const [selectedServiceIndex, setSelectedServiceIndex] = React.useState(0);
-  const [demoModalOpen, setDemoModalOpen] = React.useState(false);
+  const [bookingModalOpen, setBookingModalOpen] = React.useState(false);
+
+  const [scheduledDate, setScheduledDate] = React.useState("2026-12-03");
+  const [scheduledTime, setScheduledTime] = React.useState("3:30 PM");
+  const [notes, setNotes] = React.useState("");
+  const [isBooking, setIsBooking] = React.useState(false);
+  const [bookingError, setBookingError] = React.useState<string | null>(null);
+  const [bookingSuccessRef, setBookingSuccessRef] = React.useState<string | null>(null);
 
   const selectedService =
     therapist.services[selectedServiceIndex] || therapist.services[0];
 
+  const handleConfirmBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBookingError(null);
+    setIsBooking(true);
+    try {
+      const res = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          professionalId: therapist.id,
+          mode: selectedService.mode,
+          scheduledDate,
+          scheduledTime,
+          concernCategory: therapist.specialties[0],
+          notes,
+        }),
+      });
+      const data = await res.json();
+      if (res.status === 401) {
+        router.push("/auth/sign-in");
+        return;
+      }
+      if (!res.ok) {
+        setBookingError(data.error || "Unable to schedule appointment.");
+        return;
+      }
+      setBookingSuccessRef(data.booking?.bookingRef || "CONFIRMED");
+    } catch {
+      setBookingError("Network error scheduling session.");
+    } finally {
+      setIsBooking(false);
+    }
+  };
+
   return (
     <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-      {/* Back Link & Mock Notice */}
+      {/* Back Link & Sample Notice */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <Link
           href="/find-a-therapist"
@@ -47,16 +94,16 @@ export function TherapistProfileClient({
           <span>Back to All Therapists</span>
         </Link>
 
-        <span className="text-[11px] text-terracotta bg-terracotta-light/40 px-3 py-1 rounded-xl border border-terracotta/20 font-medium">
-          {disclaimer}
-        </span>
+        {therapist.isMock && (
+          <span className="text-[11px] text-terracotta bg-terracotta-light/40 px-3 py-1 rounded-xl border border-terracotta/20 font-medium">
+            {disclaimer}
+          </span>
+        )}
       </div>
 
-      {/* Profile Grid: Main Information (8 Cols) + Sticky Booking Card (4 Cols) */}
+      {/* Profile Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* LEFT COLUMN: BIOGRAPHY, CREDENTIALS, APPROACH */}
         <div className="lg:col-span-8 space-y-8">
-          {/* Header Card */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-border-subtle shadow-soft-xs space-y-6">
             <div className="flex flex-col sm:flex-row items-start gap-6">
               <div className="relative w-28 h-28 sm:w-36 sm:h-36 rounded-3xl overflow-hidden shrink-0 border-4 border-soft-sage shadow-soft-sm">
@@ -108,14 +155,11 @@ export function TherapistProfileClient({
             </div>
           </div>
 
-          {/* About & Philosophy */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-border-subtle space-y-4">
             <h2 className="font-serif text-2xl text-deep-forest">
               About & Clinical Background
             </h2>
-            <p className="text-sm text-ink/80 leading-relaxed">
-              {therapist.bio}
-            </p>
+            <p className="text-sm text-ink/80 leading-relaxed">{therapist.bio}</p>
             <div className="p-4 rounded-2xl bg-soft-sage/60 border border-border-subtle/80 space-y-1.5">
               <h4 className="text-xs uppercase tracking-wider font-semibold text-deep-forest">
                 Therapeutic Style & Philosophy
@@ -129,7 +173,6 @@ export function TherapistProfileClient({
             </div>
           </div>
 
-          {/* Credentials */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-border-subtle space-y-6">
             <div className="flex items-center justify-between pb-4 border-b border-border-subtle/80">
               <h2 className="font-serif text-2xl text-deep-forest flex items-center gap-2">
@@ -165,20 +208,14 @@ export function TherapistProfileClient({
                         {therapist.rciNumber}
                       </code>
                     </span>
-                    <p className="text-[11px] text-muted-text mt-1">
-                      Legally authorized to conduct formal psycho-diagnostics and clinical psychotherapy under the Mental Healthcare Act 2017.
-                    </p>
                   </div>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Focus Areas */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-border-subtle space-y-4">
-            <h2 className="font-serif text-2xl text-deep-forest">
-              Areas of Focus
-            </h2>
+            <h2 className="font-serif text-2xl text-deep-forest">Areas of Focus</h2>
             <div className="flex flex-wrap gap-2">
               {therapist.specialties.map((spec, i) => (
                 <span
@@ -191,8 +228,8 @@ export function TherapistProfileClient({
             </div>
           </div>
 
-          {/* In-Person / Doorstep */}
-          {(therapist.officeAddress || therapist.doorstepCoverage) && (
+          {(therapist.officeAddress ||
+            (therapist.doorstepCoverage && therapist.doorstepCoverage.length > 0)) && (
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-border-subtle space-y-4">
               <h2 className="font-serif text-2xl text-deep-forest flex items-center gap-2">
                 <MapPin className="w-5 h-5 text-deep-forest" />
@@ -209,7 +246,7 @@ export function TherapistProfileClient({
                 </div>
               )}
 
-              {therapist.doorstepCoverage && (
+              {therapist.doorstepCoverage && therapist.doorstepCoverage.length > 0 && (
                 <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/60 space-y-1 text-xs">
                   <div className="flex items-center gap-2 font-semibold text-amber-900">
                     <Home className="w-4 h-4" />
@@ -224,7 +261,7 @@ export function TherapistProfileClient({
           )}
         </div>
 
-        {/* RIGHT COLUMN: STICKY BOOKING CARD */}
+        {/* Sticky Booking Card */}
         <div className="lg:col-span-4 sticky top-28 space-y-6">
           <div className="bg-white rounded-3xl p-6 sm:p-7 border border-border-subtle shadow-soft-md space-y-6">
             <div className="space-y-1 pb-4 border-b border-border-subtle/80">
@@ -241,7 +278,6 @@ export function TherapistProfileClient({
               </div>
             </div>
 
-            {/* Service Tabs */}
             <div className="space-y-2">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-text">
                 Available Services:
@@ -258,11 +294,9 @@ export function TherapistProfileClient({
                     }`}
                   >
                     <div className="space-y-0.5">
-                      <div className="text-xs font-semibold flex items-center gap-1.5">
-                        {svc.title}
-                      </div>
+                      <div className="text-xs font-semibold">{svc.title}</div>
                       <div className="text-[11px] text-muted-text">
-                        {svc.durationMinutes} mins &bull; Available: {svc.availableDays.join(", ")}
+                        {svc.durationMinutes} mins &bull; {svc.availableDays.join(", ")}
                       </div>
                     </div>
                     <span className="text-xs font-bold text-deep-forest">
@@ -273,7 +307,6 @@ export function TherapistProfileClient({
               </div>
             </div>
 
-            {/* Next Available */}
             <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200/60 flex items-center gap-3 text-xs text-status-success">
               <Calendar className="w-4 h-4 shrink-0" />
               <div>
@@ -281,12 +314,15 @@ export function TherapistProfileClient({
               </div>
             </div>
 
-            {/* CTA */}
             <div className="space-y-2">
               <Button
                 variant="primary"
                 size="lg"
-                onClick={() => setDemoModalOpen(true)}
+                onClick={() => {
+                  setBookingSuccessRef(null);
+                  setBookingError(null);
+                  setBookingModalOpen(true);
+                }}
                 className="w-full rounded-2xl shadow-soft-sm font-semibold text-sm"
               >
                 Schedule Appointment
@@ -310,7 +346,7 @@ export function TherapistProfileClient({
         </div>
       </div>
 
-      {/* Sticky Mobile Bar */}
+      {/* Mobile Bottom Bar */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-border-subtle px-4 py-3 flex items-center justify-between gap-4 z-40 shadow-soft-xl">
         <div>
           <div className="text-xs text-muted-text">Starting at</div>
@@ -321,18 +357,133 @@ export function TherapistProfileClient({
         <Button
           variant="primary"
           size="sm"
-          onClick={() => setDemoModalOpen(true)}
+          onClick={() => setBookingModalOpen(true)}
           className="rounded-xl px-6 text-xs font-semibold"
         >
           Book Slot
         </Button>
       </div>
 
-      <DemoActionModal
-        isOpen={demoModalOpen}
-        onClose={() => setDemoModalOpen(false)}
-        therapistName={therapist.fullName}
-      />
+      {/* Live Booking Modal */}
+      <Modal
+        isOpen={bookingModalOpen}
+        onClose={() => setBookingModalOpen(false)}
+        title={`Schedule with ${therapist.fullName}`}
+        description={`${selectedService.title} • ${formatINR(selectedService.feeInINR)} (${selectedService.durationMinutes} mins)`}
+        size="md"
+      >
+        {bookingSuccessRef ? (
+          <div className="space-y-4 text-center py-4">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-status-success flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-6 h-6" />
+            </div>
+            <h3 className="font-serif text-2xl text-deep-forest">
+              Appointment Confirmed
+            </h3>
+            <p className="text-xs text-muted-text">
+              Booking Reference:{" "}
+              <strong className="text-deep-forest">{bookingSuccessRef}</strong>
+            </p>
+            <div className="flex justify-center gap-3 pt-2">
+              <Link href="/dashboard/appointments">
+                <Button variant="primary" size="sm" className="rounded-xl text-xs">
+                  View in My Dashboard
+                </Button>
+              </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setBookingModalOpen(false)}
+                className="rounded-xl text-xs"
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleConfirmBooking} className="space-y-4 text-xs">
+            {bookingError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-status-danger flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{bookingError}</span>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="font-semibold uppercase tracking-wide text-ink/75 block">
+                Select Date
+              </label>
+              <input
+                type="date"
+                value={scheduledDate}
+                onChange={(e) => setScheduledDate(e.target.value)}
+                required
+                className="w-full h-10 px-3 rounded-xl border border-border-subtle bg-soft-sage/30 text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold uppercase tracking-wide text-ink/75 block">
+                Select Time Slot
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {SLOT_TIMES.map((time) => (
+                  <button
+                    key={time}
+                    type="button"
+                    onClick={() => setScheduledTime(time)}
+                    className={`py-2 px-2.5 rounded-xl border font-semibold transition-colors ${
+                      scheduledTime === time
+                        ? "bg-deep-forest text-warm-ivory border-deep-forest"
+                        : "bg-white text-ink border-border-subtle hover:bg-soft-sage"
+                    }`}
+                  >
+                    {time}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold uppercase tracking-wide text-ink/75 block">
+                Optional Session Note
+              </label>
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Any preference you'd like the therapist to know..."
+                className="w-full px-3 py-2 rounded-xl border border-border-subtle text-xs"
+              />
+            </div>
+
+            <p className="text-[11px] text-muted-text">
+              Note: You must be signed in as a Client (via OTP) to confirm a slot.
+            </p>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setBookingModalOpen(false)}
+                className="rounded-xl"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                isLoading={isBooking}
+                className="rounded-xl"
+              >
+                Confirm Appointment
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </main>
   );
 }
