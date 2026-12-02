@@ -22,9 +22,15 @@ export async function GET(
   let fileBytes: Buffer | Uint8Array | null = credential.fileData;
 
   if (!fileBytes) {
-    // Fallback to root local storage/credentials in local multi-app dev
     const safeKey = path.basename(credential.storageKey);
-    const localDiskPath = path.join(process.cwd(), "..", "storage", "credentials", safeKey);
+    const localDiskPath = path.join(
+      process.cwd(),
+      "..",
+      "Frontend",
+      "storage",
+      "credentials",
+      safeKey
+    );
     try {
       fileBytes = await fs.readFile(localDiskPath);
     } catch {

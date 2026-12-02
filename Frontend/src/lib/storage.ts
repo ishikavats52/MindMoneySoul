@@ -36,12 +36,12 @@ export async function savePrivateCredentialFile(file: File): Promise<{
   fileName: string;
   mimeType: string;
   fileSizeBytes: number;
-  fileBuffer: Buffer;
+  fileBuffer: Uint8Array<ArrayBuffer>;
 }> {
   const safeBase = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 60);
   const storageKey = `${crypto.randomUUID()}-${safeBase}`;
   const arrayBuffer = await file.arrayBuffer();
-  const fileBuffer = Buffer.from(arrayBuffer);
+  const fileBuffer = new Uint8Array(arrayBuffer);
 
   // Best-effort local disk cache for dev; DB Bytes ensures cross-Vercel compatibility
   try {
