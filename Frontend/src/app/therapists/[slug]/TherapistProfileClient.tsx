@@ -25,8 +25,6 @@ import { VerificationBadge } from "@/components/ui/Badge";
 import { ProfessionalProfile } from "@/types";
 import { formatINR } from "@/lib/utils";
 
-const SLOT_TIMES = ["10:30 AM", "12:00 PM", "3:30 PM", "5:00 PM", "6:30 PM"];
-
 export function TherapistProfileClient({
   therapist,
   disclaimer,
@@ -38,8 +36,12 @@ export function TherapistProfileClient({
   const [selectedServiceIndex, setSelectedServiceIndex] = React.useState(0);
   const [bookingModalOpen, setBookingModalOpen] = React.useState(false);
 
-  const [scheduledDate, setScheduledDate] = React.useState("2026-12-03");
-  const [scheduledTime, setScheduledTime] = React.useState("3:30 PM");
+  const [scheduledDate, setScheduledDate] = React.useState("");
+  const [slotsState, setSlotsState] = React.useState<{ key: string; list: string[] }>({
+    key: "",
+    list: [],
+  });
+  const [scheduledTime, setScheduledTime] = React.useState("");
   const [notes, setNotes] = React.useState("");
   const [isBooking, setIsBooking] = React.useState(false);
   const [bookingError, setBookingError] = React.useState<string | null>(null);
@@ -47,6 +49,55 @@ export function TherapistProfileClient({
 
   const selectedService =
     therapist.services[selectedServiceIndex] || therapist.services[0];
+
+  const openQuickBookingModal = () => {
+    setBookingSuccessRef(null);
+    setBookingError(null);
+    if (!scheduledDate) {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      setScheduledDate(`${yyyy}-${mm}-${dd}`);
+    }
+    setBookingModalOpen(true);
+  };
+
+  const queryKey =
+    bookingModalOpen && scheduledDate && selectedService
+      ? `${therapist.id}:${scheduledDate}:${selectedService.mode}`
+      : "";
+  const slotsLoading = Boolean(queryKey) && slotsState.key !== queryKey;
+  const availableSlots = slotsState.key === queryKey ? slotsState.list : [];
+
+  React.useEffect(() => {
+    if (!queryKey || !selectedService) return;
+    let active = true;
+    fetch(
+      `/api/bookings/slots?professionalId=${encodeURIComponent(
+        therapist.id
+      )}&date=${encodeURIComponent(scheduledDate)}&mode=${encodeURIComponent(
+        selectedService.mode
+      )}`
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        const list = Array.isArray(data.slots) && data.slots.length > 0 ? data.slots : [];
+        setSlotsState({ key: queryKey, list });
+        setScheduledTime(list[0] || "");
+      })
+      .catch(() => {
+        if (active) {
+          setSlotsState({ key: queryKey, list: [] });
+          setScheduledTime("");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [queryKey, scheduledDate, selectedService, therapist.id]);
 
   const handleConfirmBooking = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -318,15 +369,23 @@ export function TherapistProfileClient({
               <Button
                 variant="primary"
                 size="lg"
-                onClick={() => {
-                  setBookingSuccessRef(null);
-                  setBookingError(null);
-                  setBookingModalOpen(true);
-                }}
+                onClick={openQuickBookingModal}
                 className="w-full rounded-2xl shadow-soft-sm font-semibold text-sm"
               >
-                Schedule Appointment
+                Quick Slot Preview
               </Button>
+              <Link
+                href={`/book/${therapist.slug}?mode=${selectedService.mode}`}
+                className="block"
+              >
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="w-full rounded-2xl font-semibold text-sm bg-soft-sage/40"
+                >
+                  Open Step-by-Step Booking Flow
+                </Button>
+              </Link>
               <p className="text-[11px] text-center text-muted-text">
                 Free cancellation or reschedule up to 24 hours before session.
               </p>
@@ -357,7 +416,7 @@ export function TherapistProfileClient({
         <Button
           variant="primary"
           size="sm"
-          onClick={() => setBookingModalOpen(true)}
+          onClick={openQuickBookingModal}
           className="rounded-xl px-6 text-xs font-semibold"
         >
           Book Slot
@@ -424,24 +483,32 @@ export function TherapistProfileClient({
 
             <div className="space-y-1.5">
               <label className="font-semibold uppercase tracking-wide text-ink/75 block">
-                Select Time Slot
+                Available Time Slots (Live Calendar)
               </label>
-              <div className="grid grid-cols-3 gap-2">
-                {SLOT_TIMES.map((time) => (
-                  <button
-                    key={time}
-                    type="button"
-                    onClick={() => setScheduledTime(time)}
-                    className={`py-2 px-2.5 rounded-xl border font-semibold transition-colors ${
-                      scheduledTime === time
-                        ? "bg-deep-forest text-warm-ivory border-deep-forest"
-                        : "bg-white text-ink border-border-subtle hover:bg-soft-sage"
-                    }`}
-                  >
-                    {time}
-                  </button>
-                ))}
-              </div>
+              {slotsLoading ? (
+                <p className="text-xs text-muted-text py-2">Loading live slots...</p>
+              ) : availableSlots.length === 0 ? (
+                <p className="text-xs text-muted-text py-2">
+                  No open slots available for this date. Try another date.
+                </p>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  {availableSlots.map((time) => (
+                    <button
+                      key={time}
+                      type="button"
+                      onClick={() => setScheduledTime(time)}
+                      className={`py-2 px-2.5 rounded-xl border font-semibold transition-colors ${
+                        scheduledTime === time
+                          ? "bg-deep-forest text-warm-ivory border-deep-forest"
+                          : "bg-white text-ink border-border-subtle hover:bg-soft-sage"
+                      }`}
+                    >
+                      {time}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">

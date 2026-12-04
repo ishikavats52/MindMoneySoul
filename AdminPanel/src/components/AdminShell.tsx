@@ -13,6 +13,11 @@ import {
   Copy,
   Check,
   ExternalLink,
+  Calendar,
+  IndianRupee,
+  Wallet,
+  MessageSquareWarning,
+  Settings,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
@@ -68,9 +73,34 @@ export function AdminShell({
       icon: <Users className="w-4 h-4" />,
     },
     {
+      label: "Bookings",
+      href: "/bookings",
+      icon: <Calendar className="w-4 h-4" />,
+    },
+    {
+      label: "Finance",
+      href: "/payments",
+      icon: <IndianRupee className="w-4 h-4" />,
+    },
+    {
+      label: "Settlements",
+      href: "/settlements",
+      icon: <Wallet className="w-4 h-4" />,
+    },
+    {
+      label: "Complaints",
+      href: "/complaints",
+      icon: <MessageSquareWarning className="w-4 h-4" />,
+    },
+    {
       label: "Audit Logs",
       href: "/audit-logs",
       icon: <ScrollText className="w-4 h-4" />,
+    },
+    {
+      label: "Settings",
+      href: "/settings",
+      icon: <Settings className="w-4 h-4" />,
     },
   ];
 

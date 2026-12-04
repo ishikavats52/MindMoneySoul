@@ -1,7 +1,12 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
-import { prisma } from "@/lib/db";
+import { ddbGet } from "@/lib/db";
+import {
+  getCustomerProfileByUserId,
+  getProfessionalProfileByUserId,
+} from "@/lib/ddb-queries";
+import type { UserItem } from "@/lib/db-types";
 
 export type SessionRole = "CUSTOMER" | "PROFESSIONAL" | "ADMIN" | "SUPER_ADMIN";
 
@@ -94,7 +99,6 @@ export async function clearAdminSessionCookie() {
 
 /**
  * Authoritative DB-verified session lookup for Customer / Professional portals.
- * Never trusts cookie claims without checking user existence & active status.
  */
 export async function getAuthenticatedUser() {
   const cookieStore = await cookies();
@@ -104,55 +108,56 @@ export async function getAuthenticatedUser() {
   const payload = await verifySessionToken(token);
   if (!payload) return null;
 
-  const user = await prisma.user.findUnique({
-    where: { id: payload.userId },
-    select: {
-      id: true,
-      role: true,
-      name: true,
-      email: true,
-      phone: true,
-      isActive: true,
-      customerProfile: {
-        select: {
-          id: true,
-          ageConfirmed: true,
-          preferredLanguage: true,
-          city: true,
-          timezone: true,
-          preferredGender: true,
-          preferredMode: true,
-          budgetMaxInINR: true,
-          communicationStyle: true,
-          concernCategories: true,
-          onboardingCompleted: true,
-        },
-      },
-      professionalProfile: {
-        select: {
-          id: true,
-          slug: true,
-          fullName: true,
-          designation: true,
-          verificationStatus: true,
-          adminReviewNote: true,
-          isRciRegistered: true,
-          rciNumber: true,
-          city: true,
-          startingFeeInINR: true,
-        },
-      },
-    },
-  });
-
+  const user = await ddbGet<UserItem>(`USER#${payload.userId}`, "META");
   if (!user || !user.isActive) return null;
   if (user.role !== "CUSTOMER" && user.role !== "PROFESSIONAL") return null;
 
-  return user;
+  const [customerProfile, professionalProfile] = await Promise.all([
+    user.role === "CUSTOMER" ? getCustomerProfileByUserId(user.id) : Promise.resolve(null),
+    user.role === "PROFESSIONAL" ? getProfessionalProfileByUserId(user.id) : Promise.resolve(null),
+  ]);
+
+  return {
+    id: user.id,
+    role: user.role,
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    isActive: user.isActive,
+    customerProfile: customerProfile
+      ? {
+          id: customerProfile.id,
+          ageConfirmed: customerProfile.ageConfirmed,
+          preferredLanguage: customerProfile.preferredLanguage,
+          city: customerProfile.city,
+          timezone: customerProfile.timezone,
+          preferredGender: customerProfile.preferredGender,
+          preferredMode: customerProfile.preferredMode,
+          budgetMaxInINR: customerProfile.budgetMaxInINR,
+          communicationStyle: customerProfile.communicationStyle,
+          concernCategories: customerProfile.concernCategories,
+          onboardingCompleted: customerProfile.onboardingCompleted,
+        }
+      : null,
+    professionalProfile: professionalProfile
+      ? {
+          id: professionalProfile.id,
+          slug: professionalProfile.slug,
+          fullName: professionalProfile.fullName,
+          designation: professionalProfile.designation,
+          verificationStatus: professionalProfile.verificationStatus,
+          adminReviewNote: professionalProfile.adminReviewNote,
+          isRciRegistered: professionalProfile.isRciRegistered,
+          rciNumber: professionalProfile.rciNumber,
+          city: professionalProfile.city,
+          startingFeeInINR: professionalProfile.startingFeeInINR,
+        }
+      : null,
+  };
 }
 
 /**
- * Authoritative DB-verified session lookup for the isolated Admin portal.
+ * Authoritative DB-verified session lookup for the Admin portal.
  */
 export async function getAuthenticatedAdmin() {
   const cookieStore = await cookies();
@@ -162,19 +167,15 @@ export async function getAuthenticatedAdmin() {
   const payload = await verifySessionToken(token);
   if (!payload) return null;
 
-  const admin = await prisma.user.findUnique({
-    where: { id: payload.userId },
-    select: {
-      id: true,
-      role: true,
-      name: true,
-      email: true,
-      isActive: true,
-    },
-  });
-
+  const admin = await ddbGet<UserItem>(`USER#${payload.userId}`, "META");
   if (!admin || !admin.isActive) return null;
   if (admin.role !== "ADMIN" && admin.role !== "SUPER_ADMIN") return null;
 
-  return admin;
+  return {
+    id: admin.id,
+    role: admin.role,
+    name: admin.name,
+    email: admin.email,
+    isActive: admin.isActive,
+  };
 }

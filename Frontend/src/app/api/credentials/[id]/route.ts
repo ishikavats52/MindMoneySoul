@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/session";
-import { prisma } from "@/lib/db";
+import { ddbQuery } from "@/lib/db";
 import { readPrivateCredentialFile } from "@/lib/storage";
+import type { CredentialItem } from "@/lib/db-types";
 
 export async function GET(
   _request: Request,
@@ -14,23 +15,25 @@ export async function GET(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const credential = await prisma.credential.findUnique({
-    where: { id },
-    include: {
-      professional: { select: { userId: true } },
-    },
+  const hits = await ddbQuery<CredentialItem>({
+    indexName: "GSI1",
+    pkValue: `CRED#${id}`,
+    limit: 1,
   });
+  const credential = hits[0];
 
   if (!credential) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }
 
-  if (user.id !== credential.professional.userId) {
+  if (user.id !== credential.userId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const fileBytes =
-    credential.fileData ?? (await readPrivateCredentialFile(credential.storageKey));
+  const fileBytes = await readPrivateCredentialFile(
+    credential.storageKey,
+    credential.s3Key
+  );
 
   if (!fileBytes) {
     return NextResponse.json({ error: "Stored file missing" }, { status: 404 });

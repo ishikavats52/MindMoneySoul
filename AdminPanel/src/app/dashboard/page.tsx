@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { UserCheck, Users, ShieldCheck, Clock, Calendar, ArrowRight, ScrollText } from "lucide-react";
+import { UserCheck, Users, ShieldCheck, Clock, Calendar, ArrowRight, ScrollText, IndianRupee, MessageSquareWarning } from "lucide-react";
 
 import { getAuthenticatedAdmin } from "@/lib/session";
 import { getAdminOverviewData } from "@/services/admin-service";
 import { AdminShell } from "@/components/AdminShell";
 import { Button } from "@/components/ui/Button";
+import { formatINR } from "@/lib/utils";
 
 async function AdminDashboardContent() {
   const admin = await getAuthenticatedAdmin();
@@ -40,7 +41,7 @@ async function AdminDashboardContent() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {[
             {
               label: "Awaiting Verification",
@@ -66,6 +67,19 @@ async function AdminDashboardContent() {
               value: metrics.totalBookings,
               sub: "Platform appointment records",
               icon: <Calendar className="w-4 h-4 text-deep-forest" />,
+            },
+            {
+              label: "Gross Booking Value",
+              value: formatINR(metrics.grossBookingValue),
+              sub: `Platform share: ${formatINR(metrics.platformRevenue)}`,
+              icon: <IndianRupee className="w-4 h-4 text-status-success" />,
+            },
+            {
+              label: "Open Support Tickets",
+              value: metrics.openComplaintsCount,
+              sub: "Client care & compliance queue",
+              icon: <MessageSquareWarning className="w-4 h-4 text-terracotta" />,
+              highlight: metrics.openComplaintsCount > 0,
             },
           ].map((m) => (
             <div

@@ -1,22 +1,26 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { ddbPut, ddbQuery, ddbTransact, ddbUpdate, newId, nowIso } from "@/lib/db";
+import {
+  findUserByContact,
+  findUserByEmail,
+  getCustomerProfileByUserId,
+  getProfessionalProfileByUserId,
+} from "@/lib/ddb-queries";
 import {
   generateNumericOtp,
   hashOtpCode,
   verifyOtpHash,
   verifyPassword,
 } from "@/lib/crypto";
-import {
-  normalizeIdentifier,
-  requestOtpSchema,
-  verifyOtpSchema,
-  passwordLoginSchema,
-} from "@/lib/validators";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
-  setUserSessionCookie,
-  setAdminSessionCookie,
-} from "@/lib/session";
+  normalizeIdentifier,
+  passwordLoginSchema,
+  requestOtpSchema,
+  verifyOtpSchema,
+} from "@/lib/validators";
+import { setAdminSessionCookie, setUserSessionCookie } from "@/lib/session";
+import type { OtpChallengeItem } from "@/lib/db-types";
 
 export async function requestCustomerOtp(rawInput: unknown) {
   const parsed = requestOtpSchema.safeParse(rawInput);
@@ -40,18 +44,13 @@ export async function requestCustomerOtp(rawInput: unknown) {
     };
   }
 
-  // Check existence rules cleanly
-  const existingUser = await prisma.user.findFirst({
-    where: channel === "EMAIL" ? { email: identifier } : { phone: identifier },
-    select: { id: true, role: true, isActive: true },
-  });
+  const existingUser = await findUserByContact(channel, identifier);
 
   if (purpose === "SIGN_UP" && existingUser) {
     return {
       ok: false as const,
       status: 409,
-      error:
-        "An account with this contact already exists. Please switch to Sign In.",
+      error: "An account with this contact already exists. Please switch to Sign In.",
     };
   }
 
@@ -60,8 +59,7 @@ export async function requestCustomerOtp(rawInput: unknown) {
       return {
         ok: false as const,
         status: 404,
-        error:
-          "No customer account found with this contact. Please sign up first.",
+        error: "No customer account found with this contact. Please sign up first.",
       };
     }
     if (existingUser.role !== "CUSTOMER") {
@@ -83,31 +81,41 @@ export async function requestCustomerOtp(rawInput: unknown) {
 
   const code = generateNumericOtp();
   const codeHash = hashOtpCode(identifier, purpose, code);
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+  const createdAt = nowIso();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  const challengeId = newId();
 
-  // Invalidate previous unconsumed challenges for this identifier+purpose
-  await prisma.otpChallenge.updateMany({
-    where: {
-      identifier,
-      purpose,
-      consumedAt: null,
-    },
-    data: {
-      consumedAt: new Date(),
-    },
-  });
+  // Invalidate prior active challenges for this identifier + purpose
+  const pk = `OTP#${identifier}#${purpose}`;
+  const previous = await ddbQuery<OtpChallengeItem>({ pkValue: pk });
+  await Promise.all(
+    previous
+      .filter((c) => c.consumedAt === null)
+      .map((c) =>
+        ddbUpdate({
+          pk: c.PK,
+          sk: c.SK,
+          updates: { consumedAt: createdAt },
+        })
+      )
+  );
 
-  await prisma.otpChallenge.create({
-    data: {
-      identifier,
-      channel,
-      purpose,
-      codeHash,
-      expiresAt,
-    },
-  });
+  const challenge: OtpChallengeItem = {
+    PK: pk,
+    SK: `TS#${createdAt}#${challengeId}`,
+    id: challengeId,
+    identifier,
+    channel,
+    purpose,
+    codeHash,
+    attempts: 0,
+    maxAttempts: 5,
+    consumedAt: null,
+    expiresAt,
+    createdAt,
+  };
+  await ddbPut(challenge as unknown as Record<string, unknown>);
 
-  // Never simulate/expose OTP in real production environments
   const allowDevPreview =
     process.env.NODE_ENV !== "production" &&
     process.env.OTP_DELIVERY_MODE === "dev-preview";
@@ -138,8 +146,16 @@ export async function verifyCustomerOtp(
     };
   }
 
-  const { channel, purpose, code, name, ageConfirmed, acceptedPrivacy, acceptedTerms, acceptedNonEmergency } =
-    parsed.data;
+  const {
+    channel,
+    purpose,
+    code,
+    name,
+    ageConfirmed,
+    acceptedPrivacy,
+    acceptedTerms,
+    acceptedNonEmergency,
+  } = parsed.data;
   const identifier = normalizeIdentifier(parsed.data.identifier, channel);
 
   const rl = checkRateLimit(`otp:ver:${identifier}`, 10, 10 * 60 * 1000);
@@ -151,14 +167,12 @@ export async function verifyCustomerOtp(
     };
   }
 
-  const challenge = await prisma.otpChallenge.findFirst({
-    where: {
-      identifier,
-      purpose,
-      consumedAt: null,
-    },
-    orderBy: { createdAt: "desc" },
+  const challenges = await ddbQuery<OtpChallengeItem>({
+    pkValue: `OTP#${identifier}#${purpose}`,
+    scanIndexForward: false,
+    limit: 10,
   });
+  const challenge = challenges.find((c) => c.consumedAt === null) ?? null;
 
   if (!challenge) {
     return {
@@ -168,7 +182,7 @@ export async function verifyCustomerOtp(
     };
   }
 
-  if (challenge.expiresAt < new Date()) {
+  if (new Date(challenge.expiresAt) < new Date()) {
     return {
       ok: false as const,
       status: 400,
@@ -186,9 +200,10 @@ export async function verifyCustomerOtp(
 
   const isMatch = verifyOtpHash(identifier, purpose, code, challenge.codeHash);
   if (!isMatch) {
-    await prisma.otpChallenge.update({
-      where: { id: challenge.id },
-      data: { attempts: { increment: 1 } },
+    await ddbUpdate({
+      pk: challenge.PK,
+      sk: challenge.SK,
+      updates: { attempts: challenge.attempts + 1 },
     });
     return {
       ok: false as const,
@@ -196,6 +211,8 @@ export async function verifyCustomerOtp(
       error: "Incorrect verification code. Please check and try again.",
     };
   }
+
+  const now = nowIso();
 
   if (purpose === "SIGN_UP") {
     if (!name || name.trim().length < 2) {
@@ -214,9 +231,7 @@ export async function verifyCustomerOtp(
       };
     }
 
-    const existing = await prisma.user.findFirst({
-      where: channel === "EMAIL" ? { email: identifier } : { phone: identifier },
-    });
+    const existing = await findUserByContact(channel, identifier);
     if (existing) {
       return {
         ok: false as const,
@@ -225,62 +240,118 @@ export async function verifyCustomerOtp(
       };
     }
 
-    const created = await prisma.$transaction(async (tx) => {
-      await tx.otpChallenge.update({
-        where: { id: challenge.id },
-        data: { consumedAt: new Date() },
-      });
+    const userId = newId();
+    const profileId = newId();
+    const consentId = newId();
+    const cleanName = name.trim();
 
-      return tx.user.create({
-        data: {
-          role: "CUSTOMER",
-          name: name.trim(),
-          email: channel === "EMAIL" ? identifier : null,
-          phone: channel === "PHONE" ? identifier : null,
-          emailVerified: channel === "EMAIL",
-          phoneVerified: channel === "PHONE",
-          customerProfile: {
-            create: {
-              ageConfirmed: true,
-              preferredLanguage: "English",
-              timezone: "Asia/Kolkata",
-              onboardingCompleted: false,
-            },
+    await ddbTransact([
+      {
+        Update: {
+          TableName: process.env.DYNAMODB_TABLE_NAME || "MindMoneySoul",
+          Key: { PK: challenge.PK, SK: challenge.SK },
+          UpdateExpression: "SET consumedAt = :now",
+          ExpressionAttributeValues: { ":now": now },
+        },
+      },
+      {
+        Put: {
+          TableName: process.env.DYNAMODB_TABLE_NAME || "MindMoneySoul",
+          Item: {
+            PK: `USER#${userId}`,
+            SK: "META",
+            ...(channel === "EMAIL" ? { GSI1PK: `EMAIL#${identifier}`, GSI1SK: `USER#${userId}` } : {}),
+            GSI2PK: "ROLE#CUSTOMER",
+            GSI2SK: `${now}#${userId}`,
+            id: userId,
+            role: "CUSTOMER",
+            name: cleanName,
+            email: channel === "EMAIL" ? identifier : null,
+            phone: channel === "PHONE" ? identifier : null,
+            emailVerified: channel === "EMAIL",
+            phoneVerified: channel === "PHONE",
+            isActive: true,
+            createdAt: now,
+            updatedAt: now,
           },
-          consentRecords: {
-            create: {
-              policyVersion: "2026-11-30",
-              termsVersion: "2026-11-30",
-              acceptedPrivacy: true,
-              acceptedTerms: true,
-              acceptedNonEmergency: true,
-              ipAddress: meta?.ipAddress ?? null,
-              userAgent: meta?.userAgent ?? null,
+          ConditionExpression: "attribute_not_exists(PK)",
+        },
+      },
+      ...(channel === "PHONE"
+        ? [
+            {
+              Put: {
+                TableName: process.env.DYNAMODB_TABLE_NAME || "MindMoneySoul",
+                Item: {
+                  PK: `PHONE#${identifier}`,
+                  SK: "USER_REF",
+                  userId,
+                },
+                ConditionExpression: "attribute_not_exists(PK)",
+              },
             },
+          ]
+        : []),
+      {
+        Put: {
+          TableName: process.env.DYNAMODB_TABLE_NAME || "MindMoneySoul",
+          Item: {
+            PK: `USER#${userId}`,
+            SK: "CUSTOMER_PROFILE",
+            id: profileId,
+            userId,
+            ageConfirmed: true,
+            preferredLanguage: "English",
+            city: null,
+            timezone: "Asia/Kolkata",
+            preferredGender: null,
+            preferredMode: null,
+            budgetMaxInINR: null,
+            communicationStyle: null,
+            concernCategories: "[]",
+            concernSummaryPrivate: null,
+            onboardingCompleted: false,
+            createdAt: now,
+            updatedAt: now,
           },
         },
-      });
-    });
+      },
+      {
+        Put: {
+          TableName: process.env.DYNAMODB_TABLE_NAME || "MindMoneySoul",
+          Item: {
+            PK: `USER#${userId}`,
+            SK: `CONSENT#${now}#${consentId}`,
+            id: consentId,
+            userId,
+            policyVersion: "2026-11-30",
+            termsVersion: "2026-11-30",
+            acceptedPrivacy: true,
+            acceptedTerms: true,
+            acceptedNonEmergency: true,
+            ipAddress: meta?.ipAddress ?? null,
+            userAgent: meta?.userAgent ?? null,
+            createdAt: now,
+          },
+        },
+      },
+    ]);
 
     await setUserSessionCookie({
-      userId: created.id,
+      userId,
       role: "CUSTOMER",
-      name: created.name,
+      name: cleanName,
     });
 
     return {
       ok: true as const,
       redirectTo: "/onboarding",
-      user: { id: created.id, name: created.name, role: created.role },
+      user: { id: userId, name: cleanName, role: "CUSTOMER" as const },
     };
   }
 
   // SIGN_IN
-  const user = await prisma.user.findFirst({
-    where: channel === "EMAIL" ? { email: identifier } : { phone: identifier },
-    include: { customerProfile: true },
-  });
-
+  const user = await findUserByContact(channel, identifier);
   if (!user || user.role !== "CUSTOMER" || !user.isActive) {
     return {
       ok: false as const,
@@ -289,10 +360,13 @@ export async function verifyCustomerOtp(
     };
   }
 
-  await prisma.otpChallenge.update({
-    where: { id: challenge.id },
-    data: { consumedAt: new Date() },
+  await ddbUpdate({
+    pk: challenge.PK,
+    sk: challenge.SK,
+    updates: { consumedAt: now },
   });
+
+  const customerProfile = await getCustomerProfileByUserId(user.id);
 
   await setUserSessionCookie({
     userId: user.id,
@@ -300,9 +374,7 @@ export async function verifyCustomerOtp(
     name: user.name,
   });
 
-  const redirectTo = user.customerProfile?.onboardingCompleted
-    ? "/dashboard"
-    : "/onboarding";
+  const redirectTo = customerProfile?.onboardingCompleted ? "/dashboard" : "/onboarding";
 
   return {
     ok: true as const,
@@ -331,11 +403,7 @@ export async function loginProfessionalWithPassword(rawInput: unknown) {
     };
   }
 
-  const user = await prisma.user.findUnique({
-    where: { email },
-    include: { professionalProfile: true },
-  });
-
+  const user = await findUserByEmail(email);
   if (!user || !user.passwordHash || user.role !== "PROFESSIONAL") {
     return {
       ok: false as const,
@@ -360,13 +428,15 @@ export async function loginProfessionalWithPassword(rawInput: unknown) {
     };
   }
 
+  const prof = await getProfessionalProfileByUserId(user.id);
+
   await setUserSessionCookie({
     userId: user.id,
     role: "PROFESSIONAL",
     name: user.name,
   });
 
-  const status = user.professionalProfile?.verificationStatus || "SUBMITTED";
+  const status = prof?.verificationStatus || "SUBMITTED";
   const redirectTo =
     status === "APPROVED"
       ? "/professional/dashboard"
@@ -399,10 +469,7 @@ export async function loginAdminWithPassword(rawInput: unknown) {
     };
   }
 
-  const user = await prisma.user.findUnique({
-    where: { email },
-  });
-
+  const user = await findUserByEmail(email);
   if (
     !user ||
     !user.passwordHash ||
@@ -437,15 +504,20 @@ export async function loginAdminWithPassword(rawInput: unknown) {
     name: user.name,
   });
 
-  await prisma.adminAuditLog.create({
-    data: {
-      actorUserId: user.id,
-      actorEmail: user.email || email,
-      action: "ADMIN_LOGIN",
-      targetType: "ADMIN_SESSION",
-      targetId: user.id,
-      summary: "Administrator signed into the verification portal.",
-    },
+  const now = nowIso();
+  const logId = newId();
+  await ddbPut({
+    PK: "AUDIT",
+    SK: `${now}#${logId}`,
+    id: logId,
+    actorUserId: user.id,
+    actorEmail: user.email || email,
+    action: "ADMIN_LOGIN",
+    targetType: "ADMIN_SESSION",
+    targetId: user.id,
+    summary: "Administrator signed into the verification portal.",
+    metadata: null,
+    createdAt: now,
   });
 
   return {

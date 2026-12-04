@@ -464,7 +464,46 @@ async function main() {
     }
   }
 
-  // 4. Seed initial sample booking & audit log if empty
+  // 4. Seed Default Commission Rule (20% Platform Fee)
+  const existingRule = await prisma.commissionRule.findFirst({
+    where: { isDefault: true },
+  });
+  if (!existingRule) {
+    await prisma.commissionRule.create({
+      data: {
+        name: "Platform Standard Commission",
+        commissionPercent: 20,
+        isDefault: true,
+        isActive: true,
+      },
+    });
+  }
+
+  // 5. Seed Weekly Availability Rules for approved professionals if empty
+  const approvedProfs = await prisma.professionalProfile.findMany({
+    where: { verificationStatus: "APPROVED" },
+    include: { availabilityRules: true },
+  });
+  for (const p of approvedProfs) {
+    if (p.availabilityRules.length === 0) {
+      await prisma.availabilityRule.createMany({
+        data: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(
+          (day) => ({
+            professionalId: p.id,
+            dayOfWeek: day,
+            startTime: "10:00",
+            endTime: "19:00",
+            slotDurationMinutes: 50,
+            bufferMinutes: 10,
+            modes: JSON.stringify(["ONLINE_VIDEO", "CALL", "IN_OFFICE"]),
+            isActive: true,
+          })
+        ),
+      });
+    }
+  }
+
+  // 6. Seed initial sample booking, payment, ledger & audit log if empty
   const existingBooking = await prisma.booking.findUnique({
     where: { bookingRef: "MMS-2026-9481" },
   });
@@ -472,18 +511,63 @@ async function main() {
     where: { slug: "dr-ananya-sen" },
   });
   if (!existingBooking && ananyaProf) {
-    await prisma.booking.create({
+    const gross = 1500;
+    const pct = 20;
+    const platformShare = Math.round((gross * pct) / 100);
+    const profShare = gross - platformShare;
+
+    const booking = await prisma.booking.create({
       data: {
         bookingRef: "MMS-2026-9481",
         customerId: customer.id,
         professionalId: ananyaProf.id,
         mode: "ONLINE_VIDEO",
-        scheduledDate: "2026-12-03",
+        scheduledDate: "2026-12-08",
         scheduledTime: "3:30 PM",
         durationMinutes: 50,
-        feeInINR: 1500,
+        feeInINR: gross,
         concernCategory: "Workplace Stress & Burnout",
+        meetingLink: "https://meet.mindmoneysoul.in/session/mms-2026-9481",
         status: "CONFIRMED",
+        statusHistory: {
+          create: {
+            toStatus: "CONFIRMED",
+            changedBy: customer.id,
+            reason: "Initial sample session scheduled.",
+          },
+        },
+        payment: {
+          create: {
+            gateway: "SANDBOX",
+            gatewayOrderId: "order_sample_9481",
+            gatewayPaymentId: "pay_sample_9481",
+            idempotencyKey: "seed-mms-2026-9481",
+            amountInINR: gross,
+            currency: "INR",
+            status: "CAPTURED",
+            webhookVerified: true,
+          },
+        },
+        ledgerEntries: {
+          create: {
+            professionalId: ananyaProf.id,
+            entryType: "SESSION_EARNING",
+            grossAmountInINR: gross,
+            commissionPercent: pct,
+            platformShareInINR: platformShare,
+            professionalShareInINR: profShare,
+          },
+        },
+      },
+    });
+
+    await prisma.notification.create({
+      data: {
+        userId: customer.id,
+        channel: "IN_APP",
+        title: "Session Confirmed",
+        body: `Your Online Video appointment (${booking.bookingRef}) with Dr. Ananya Sen is confirmed for 2026-12-08 at 3:30 PM.`,
+        category: "BOOKING",
       },
     });
   }

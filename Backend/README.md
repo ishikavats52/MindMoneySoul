@@ -1,16 +1,22 @@
-# MindMoneySoul — Dedicated Backend Workspace (Phase 7+ Extraction Target)
+# MindMoneySoul — Data Architecture & AWS Storage Guide
 
-This directory is reserved for the standalone Node.js API / background worker extraction defined in the MindMoneySoul Blueprint:
+MindMoneySoul uses **Amazon DynamoDB** (single-table design with `GSI1` and `GSI2`) for structured application data and **Amazon S3** for private practitioner credential uploads and public media assets.
 
-> *"Backend/API: Next.js server actions/route handlers initially, with a clearly separated service layer. If the app grows, services should be extractable to a dedicated Node.js API."*
+## Live Persistence & Service Layers
+- **DynamoDB Client & Types:**
+  - `Frontend/src/lib/db.ts`, `Frontend/src/lib/db-types.ts`, `Frontend/src/lib/ddb-queries.ts`
+  - `AdminPanel/src/lib/db.ts`, `AdminPanel/src/lib/db-types.ts`, `AdminPanel/src/lib/ddb-queries.ts`
+- **Amazon S3 Private Credential & Media Storage:**
+  - `Frontend/src/lib/storage.ts` & `AdminPanel/src/lib/storage.ts`
+- **Domain Services & API Route Handlers:**
+  - `Frontend/src/services/*` (`auth-service.ts`, `booking-service.ts`, `customer-service.ts`, `matching-service.ts`, `professional-service.ts`)
+  - `AdminPanel/src/services/admin-service.ts`
+  - `Frontend/src/app/api/*` and `AdminPanel/src/app/api/*`
 
-## Current Backend Implementation
-Right now, the active service layer and API route handlers live cleanly inside:
-- **Database Schema & Seed:** `Frontend/prisma/schema.prisma` & `Frontend/prisma/seed.mjs` (mirrored in `AdminPanel/prisma/schema.prisma`)
-- **Domain Services:** `Frontend/src/services/` (`auth-service.ts`, `customer-service.ts`, `professional-service.ts`) and `AdminPanel/src/services/admin-service.ts`
-- **API Route Handlers:** `Frontend/src/app/api/*` and `AdminPanel/src/app/api/*`
+## One-Time AWS DynamoDB + S3 Setup & Seed
+From `D:\MindMoneySoul\Frontend` (after setting `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `DYNAMODB_TABLE_NAME`, and `AWS_S3_BUCKET` in `.env`):
 
-## Future Dedicated Backend Services (Phase 8–9)
-When extracting into a standalone API service in this `Backend/` directory:
-1. Move `Frontend/src/services/*` and `Frontend/prisma/schema.prisma` into `Backend/`.
-2. Host Razorpay signed webhook handlers, background notification retries, and the Phase 9 deterministic + AI preference-matching module here.
+```powershell
+npm run db:setup
+npm run db:seed
+```

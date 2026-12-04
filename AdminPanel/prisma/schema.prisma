@@ -1,12 +1,11 @@
-// MindMoneySoul Database Schema
-// Local Dev: SQLite | Production Target: PostgreSQL (swap provider = "postgresql")
+// MindMoneySoul Database Schema — PostgreSQL (AWS Aurora RDS / Production)
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -63,6 +62,39 @@ enum BookingStatus {
   COMPLETED
   CANCELLED
   RESCHEDULED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  CAPTURED
+  FAILED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum SettlementStatus {
+  PENDING
+  PROCESSED
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
 }
 
 model User {
@@ -82,6 +114,8 @@ model User {
   professionalProfile ProfessionalProfile?
   consentRecords      ConsentRecord[]
   customerBookings    Booking[]            @relation("CustomerBookings")
+  complaints          Complaint[]          @relation("ComplaintReporter")
+  notifications       Notification[]
   auditLogs           AdminAuditLog[]
 }
 
@@ -111,7 +145,7 @@ model CustomerProfile {
   preferredMode         String?
   budgetMaxInINR        Int?
   communicationStyle    String?
-  concernCategories     String   @default("[]") // JSON array of selected concern names
+  concernCategories     String   @default("[]") // JSON array
   concernSummaryPrivate String?  // Restricted access: never displayed on shared-screen dashboards
   onboardingCompleted   Boolean  @default(false)
   createdAt             DateTime @default(now())
@@ -136,39 +170,45 @@ model ConsentRecord {
 }
 
 model ProfessionalProfile {
-  id                   String             @id @default(cuid())
-  userId               String             @unique
-  slug                 String             @unique
-  fullName             String
-  designation          String
-  avatarUrl            String?
-  experienceYears      Int                @default(1)
-  qualificationSummary String
-  bio                  String
-  therapeuticApproach  String
-  languages            String             @default("[]") // JSON array
-  specialties          String             @default("[]") // JSON array
-  city                 String
-  officeAddress        String?
-  doorstepCoverage     String             @default("[]") // JSON array
-  privateHomeAddress   String?            // Never exposed publicly
-  isRciRegistered      Boolean            @default(false)
-  rciNumber            String?
-  startingFeeInINR     Int                @default(1200)
-  nextAvailableSlot    String             @default("By Appointment")
-  verificationStatus   VerificationStatus @default(SUBMITTED)
-  adminReviewNote      String?
-  verifiedAt           DateTime?
-  verifiedByAdminId    String?
-  isSampleProfile      Boolean            @default(false)
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  id                        String             @id @default(cuid())
+  userId                    String             @unique
+  slug                      String             @unique
+  fullName                  String
+  designation               String
+  gender                    String?            // Optional, self-reported
+  avatarUrl                 String?
+  experienceYears           Int                @default(1)
+  qualificationSummary      String
+  bio                       String
+  therapeuticApproach       String
+  languages                 String             @default("[]") // JSON array
+  specialties               String             @default("[]") // JSON array
+  city                      String
+  officeAddress             String?
+  doorstepCoverage          String             @default("[]") // JSON array
+  privateHomeAddress        String?            // Never exposed publicly
+  isRciRegistered           Boolean            @default(false)
+  rciNumber                 String?
+  startingFeeInINR          Int                @default(1200)
+  nextAvailableSlot         String             @default("By Appointment")
+  commissionOverridePercent Int?               // Overrides platform-wide default commission if set
+  verificationStatus        VerificationStatus @default(SUBMITTED)
+  adminReviewNote           String?
+  verifiedAt                DateTime?
+  verifiedByAdminId         String?
+  isSampleProfile           Boolean            @default(false)
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
 
-  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  services          ServiceOffering[]
-  credentials       Credential[]
-  availabilityRules AvailabilityRule[]
-  bookings          Booking[]          @relation("ProfessionalBookings")
+  user                  User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services              ServiceOffering[]
+  credentials           Credential[]
+  availabilityRules     AvailabilityRule[]
+  availabilityOverrides AvailabilityOverride[]
+  bookings              Booking[]                 @relation("ProfessionalBookings")
+  ledgerEntries         ProfessionalLedgerEntry[]
+  settlements           Settlement[]
+  commissionRules       CommissionRule[]
 
   @@index([verificationStatus, city])
 }
@@ -199,7 +239,7 @@ model Credential {
   mimeType           String
   fileSizeBytes      Int
   storageKey         String
-  fileData           Bytes?           // Enables private cross-app document preview across separate Web & Admin Vercel deployments
+  fileData           Bytes?
   status             CredentialStatus @default(PENDING)
   reviewNote         String?
   createdAt          DateTime         @default(now())
@@ -211,9 +251,9 @@ model Credential {
 model AvailabilityRule {
   id                  String   @id @default(cuid())
   professionalId      String
-  dayOfWeek           String
-  startTime           String
-  endTime             String
+  dayOfWeek           String   // Monday..Sunday
+  startTime           String   // "09:00"
+  endTime             String   // "18:00"
   slotDurationMinutes Int      @default(50)
   bufferMinutes       Int      @default(10)
   modes               String   @default("[]") // JSON array
@@ -222,24 +262,168 @@ model AvailabilityRule {
   professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
 }
 
+model AvailabilityOverride {
+  id             String  @id @default(cuid())
+  professionalId String
+  date           String  // YYYY-MM-DD
+  isAvailable    Boolean @default(false)
+  reason         String?
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@unique([professionalId, date])
+}
+
 model Booking {
   id              String           @id @default(cuid())
   bookingRef      String           @unique
   customerId      String
   professionalId  String
   mode            ConsultationMode
-  scheduledDate   String
-  scheduledTime   String
+  scheduledDate   String           // YYYY-MM-DD
+  scheduledTime   String           // "3:30 PM"
   durationMinutes Int              @default(50)
   feeInINR        Int
   concernCategory String?
-  status          BookingStatus    @default(CONFIRMED)
+  meetingLink     String?          // Shown only for online sessions when confirmed
   notes           String?
+  status          BookingStatus    @default(CONFIRMED)
+  cancelReason    String?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
-  customer     User                @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Cascade)
-  professional ProfessionalProfile @relation("ProfessionalBookings", fields: [professionalId], references: [id], onDelete: Cascade)
+  customer      User                      @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Cascade)
+  professional  ProfessionalProfile       @relation("ProfessionalBookings", fields: [professionalId], references: [id], onDelete: Cascade)
+  statusHistory BookingStatusHistory[]
+  payment       Payment?
+  refunds       Refund[]
+  ledgerEntries ProfessionalLedgerEntry[]
+  complaints    Complaint[]
+
+  @@index([professionalId, scheduledDate, scheduledTime])
+  @@index([customerId, createdAt])
+}
+
+model BookingStatusHistory {
+  id         String        @id @default(cuid())
+  bookingId  String
+  fromStatus BookingStatus?
+  toStatus   BookingStatus
+  changedBy  String
+  reason     String?
+  createdAt  DateTime      @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model CommissionRule {
+  id                String   @id @default(cuid())
+  name              String
+  professionalId    String?
+  commissionPercent Int      @default(20)
+  isDefault         Boolean  @default(false)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  professional ProfessionalProfile? @relation(fields: [professionalId], references: [id], onDelete: SetNull)
+}
+
+model Payment {
+  id               String        @id @default(cuid())
+  bookingId        String        @unique
+  gateway          String        @default("SANDBOX") // RAZORPAY | SANDBOX
+  gatewayOrderId   String?
+  gatewayPaymentId String?
+  idempotencyKey   String        @unique
+  amountInINR      Int
+  currency         String        @default("INR")
+  status           PaymentStatus @default(CAPTURED)
+  webhookVerified  Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  refunds Refund[]
+}
+
+model Refund {
+  id          String       @id @default(cuid())
+  bookingId   String
+  paymentId   String
+  amountInINR Int
+  reason      String
+  status      RefundStatus @default(PENDING)
+  processedAt DateTime?
+  createdAt   DateTime     @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+}
+
+model ProfessionalLedgerEntry {
+  id                     String   @id @default(cuid())
+  professionalId         String
+  bookingId              String
+  settlementId           String?
+  entryType              String   @default("SESSION_EARNING") // SESSION_EARNING | REFUND_REVERSAL
+  grossAmountInINR       Int
+  commissionPercent      Int
+  platformShareInINR     Int
+  professionalShareInINR Int
+  createdAt              DateTime @default(now())
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  booking      Booking             @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  settlement   Settlement?         @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+}
+
+model Settlement {
+  id                   String           @id @default(cuid())
+  professionalId       String
+  periodLabel          String
+  totalGrossInINR      Int
+  totalCommissionInINR Int
+  netPayoutInINR       Int
+  status               SettlementStatus @default(PENDING)
+  referenceNumber      String?
+  paidAt               DateTime?
+  createdAt            DateTime         @default(now())
+
+  professional  ProfessionalProfile       @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  ledgerEntries ProfessionalLedgerEntry[]
+}
+
+model Complaint {
+  id                String          @id @default(cuid())
+  bookingId         String?
+  reporterUserId    String
+  subject           String
+  description       String
+  status            ComplaintStatus @default(OPEN)
+  resolutionNote    String?
+  resolvedByAdminId String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  booking  Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  reporter User     @relation("ComplaintReporter", fields: [reporterUserId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id             String              @id @default(cuid())
+  userId         String
+  channel        NotificationChannel @default(IN_APP)
+  title          String
+  body           String
+  category       String              @default("BOOKING")
+  isRead         Boolean             @default(false)
+  deliveryStatus String              @default("DELIVERED")
+  createdAt      DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model AdminAuditLog {

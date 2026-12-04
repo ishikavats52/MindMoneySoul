@@ -1,27 +1,13 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
-import { getAuthenticatedUser } from "@/lib/session";
-import { getProfessionalPortalData } from "@/services/professional-service";
+import { requireApprovedProfessionalPortal } from "@/lib/professional-gate";
 import { ProfessionalDashboardClient } from "./ProfessionalDashboardClient";
 
 async function ProfessionalDashboardGate() {
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    redirect("/professional/login");
-  }
-  if (user.role !== "PROFESSIONAL") {
-    redirect("/dashboard");
-  }
+  const { profile } = await requireApprovedProfessionalPortal();
 
-  const profile = await getProfessionalPortalData(user.id);
-  if (!profile) {
-    redirect("/professional/register");
-  }
-
-  // Strict server-side approval gate: unapproved professionals cannot enter dashboard
-  if (profile.verificationStatus !== "APPROVED") {
-    redirect("/professional/application-status");
-  }
+  const totalNetEarnings = profile.ledgerEntries
+    .filter((entry) => entry.entryType === "SESSION_EARNING")
+    .reduce((acc, entry) => acc + entry.professionalShareInINR, 0);
 
   return (
     <ProfessionalDashboardClient
@@ -34,6 +20,7 @@ async function ProfessionalDashboardGate() {
         startingFeeInINR: profile.startingFeeInINR,
         isRciRegistered: profile.isRciRegistered,
         rciNumber: profile.rciNumber,
+        totalNetEarnings,
         services: profile.services.map((s) => ({
           id: s.id,
           title: s.title,
@@ -55,6 +42,11 @@ async function ProfessionalDashboardGate() {
           feeInINR: b.feeInINR,
           status: b.status,
           customerName: b.customer.name,
+        })),
+        notifications: profile.notifications.slice(0, 4).map((n) => ({
+          id: n.id,
+          title: n.title,
+          body: n.body,
         })),
       }}
     />

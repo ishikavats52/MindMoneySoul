@@ -44,6 +44,7 @@ function HeaderInner() {
   const navLinks = [
     { label: "Home", href: "/" },
     { label: "Find Support", href: "/find-a-therapist" },
+    { label: "Match Quiz", href: "/match" },
     { label: "Services", href: "/#services" },
     { label: "Concerns", href: "/concerns" },
     { label: "About", href: "/about" },

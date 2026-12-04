@@ -1,8 +1,7 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { getAuthenticatedAdmin } from "@/lib/session";
-import { prisma } from "@/lib/db";
+import { getCredentialById } from "@/lib/ddb-queries";
+import { readPrivateCredentialFile } from "@/lib/storage";
 
 export async function GET(
   _request: Request,
@@ -10,33 +9,22 @@ export async function GET(
 ) {
   const admin = await getAuthenticatedAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Administrator access required" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Administrator access required" },
+      { status: 403 }
+    );
   }
 
   const { id } = await params;
-  const credential = await prisma.credential.findUnique({ where: { id } });
+  const credential = await getCredentialById(id);
   if (!credential) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }
 
-  let fileBytes: Buffer | Uint8Array | null = credential.fileData;
-
-  if (!fileBytes) {
-    const safeKey = path.basename(credential.storageKey);
-    const localDiskPath = path.join(
-      process.cwd(),
-      "..",
-      "Frontend",
-      "storage",
-      "credentials",
-      safeKey
-    );
-    try {
-      fileBytes = await fs.readFile(localDiskPath);
-    } catch {
-      fileBytes = null;
-    }
-  }
+  const fileBytes = await readPrivateCredentialFile(
+    credential.storageKey,
+    credential.s3Key
+  );
 
   if (!fileBytes) {
     return NextResponse.json({ error: "Stored file missing" }, { status: 404 });

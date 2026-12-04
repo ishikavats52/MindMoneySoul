@@ -37,9 +37,11 @@ export function CustomerShell({
   const navItems = [
     { label: "Overview", href: "/dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
     { label: "Appointments", href: "/dashboard/appointments", icon: <Calendar className="w-4 h-4" /> },
+    { label: "Match Quiz", href: "/match", icon: <Sparkles className="w-4 h-4" /> },
     { label: "Preferences", href: "/dashboard/preferences", icon: <SlidersHorizontal className="w-4 h-4" /> },
     { label: "Profile", href: "/dashboard/profile", icon: <User className="w-4 h-4" /> },
     { label: "Payments", href: "/dashboard/payments", icon: <CreditCard className="w-4 h-4" /> },
+    { label: "Support", href: "/dashboard/complaints", icon: <ShieldAlert className="w-4 h-4" /> },
   ];
 
   return (

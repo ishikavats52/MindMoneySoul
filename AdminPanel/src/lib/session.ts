@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
-import { prisma } from "@/lib/db";
+import { getUserById } from "@/lib/ddb-queries";
 
 export interface AdminSessionPayload {
   userId: string;
@@ -58,20 +58,17 @@ export async function getAuthenticatedAdmin() {
     const { payload } = await jwtVerify(token, getJwtKey());
     if (typeof payload.userId !== "string") return null;
 
-    const admin = await prisma.user.findUnique({
-      where: { id: payload.userId },
-      select: {
-        id: true,
-        role: true,
-        name: true,
-        email: true,
-        isActive: true,
-      },
-    });
-
+    const admin = await getUserById(payload.userId);
     if (!admin || !admin.isActive) return null;
     if (admin.role !== "ADMIN" && admin.role !== "SUPER_ADMIN") return null;
-    return admin;
+
+    return {
+      id: admin.id,
+      role: admin.role,
+      name: admin.name,
+      email: admin.email,
+      isActive: admin.isActive,
+    };
   } catch {
     return null;
   }

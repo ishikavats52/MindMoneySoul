@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Video, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Video, ShieldCheck, ReceiptText } from "lucide-react";
 import { getAuthenticatedUser } from "@/lib/session";
-import { prisma } from "@/lib/db";
+import { getBookingBundle } from "@/lib/ddb-queries";
 import { CustomerShell } from "@/components/customer/CustomerShell";
 import { formatINR } from "@/lib/utils";
+import { AppointmentActionsClient } from "./AppointmentActionsClient";
 
 async function AppointmentDetailContent({
   params,
@@ -16,14 +17,9 @@ async function AppointmentDetailContent({
   if (!user) redirect("/auth/sign-in");
 
   const { id } = await params;
-  const booking = await prisma.booking.findFirst({
-    where: { id, customerId: user.id },
-    include: {
-      professional: true,
-    },
-  });
+  const { booking, payment, refunds } = await getBookingBundle(id);
 
-  if (!booking) notFound();
+  if (!booking || booking.customerId !== user.id) notFound();
 
   return (
     <CustomerShell userName={user.name}>
@@ -43,13 +39,13 @@ async function AppointmentDetailContent({
                 Booking Reference: {booking.bookingRef}
               </span>
               <h1 className="font-serif text-3xl text-deep-forest mt-1">
-                {booking.professional.fullName}
+                {booking.professionalName}
               </h1>
               <p className="text-xs text-[#3F6355] font-semibold">
-                {booking.professional.designation}
+                {booking.professionalDesignation}
               </p>
             </div>
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-status-success border border-emerald-200">
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-pale-sage text-deep-forest border border-border-subtle">
               {booking.status}
             </span>
           </div>
@@ -76,15 +72,45 @@ async function AppointmentDetailContent({
                 <span>Online Session Joining Instructions</span>
               </div>
               <p className="text-blue-800">
-                Your private encrypted room link activates 10 minutes before your scheduled slot time.
+                {booking.meetingLink
+                  ? `Encrypted session link: ${booking.meetingLink}`
+                  : "Your private encrypted room link activates 10 minutes before your scheduled slot time."}
               </p>
             </div>
           )}
 
-          <div className="flex items-center gap-2 text-xs text-muted-text pt-2">
+          {payment && (
+            <div className="p-4 rounded-2xl bg-soft-sage/30 border border-border-subtle text-xs flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-deep-forest font-semibold">
+                <ReceiptText className="w-4 h-4" />
+                <span>Payment {payment.status}</span>
+              </div>
+              <div className="text-muted-text">
+                {formatINR(payment.amountInINR)} &bull; Order{" "}
+                {payment.gatewayOrderId || payment.id}
+              </div>
+            </div>
+          )}
+
+          {refunds.length > 0 && (
+            <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-xs text-deep-forest">
+              Refund Status: <strong>{refunds[0].status}</strong> ({formatINR(refunds[0].amountInINR)}) &mdash; {refunds[0].reason}
+            </div>
+          )}
+
+          <div className="flex items-center gap-2 text-xs text-muted-text pt-1">
             <ShieldCheck className="w-4 h-4 text-status-success" />
             <span>Free reschedule or cancellation up to 24 hours prior to the session.</span>
           </div>
+
+          <AppointmentActionsClient
+            bookingId={booking.id}
+            professionalId={booking.professionalId}
+            mode={booking.mode}
+            currentStatus={booking.status}
+            currentDate={booking.scheduledDate}
+            currentTime={booking.scheduledTime}
+          />
         </div>
       </div>
     </CustomerShell>

@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
   Lock,
   ShieldCheck,
+  Bell,
 } from "lucide-react";
 
 import { getAuthenticatedUser } from "@/lib/session";
@@ -26,7 +27,7 @@ async function CustomerDashboardContent() {
     redirect("/professional/dashboard");
   }
 
-  const { user, bookings } = await getCustomerDashboardData(authUser.id);
+  const { user, bookings, notifications } = await getCustomerDashboardData(authUser.id);
   if (!user) {
     redirect("/auth/sign-in");
   }
@@ -54,9 +55,15 @@ async function CustomerDashboardContent() {
           </div>
 
           <div className="flex flex-wrap gap-2.5">
-            <Link href="/find-a-therapist">
+            <Link href="/match">
               <Button variant="primary" size="md" className="rounded-2xl text-xs gap-1.5">
-                <span>Book New Session</span>
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Guided Match Quiz</span>
+              </Button>
+            </Link>
+            <Link href="/find-a-therapist">
+              <Button variant="outline" size="md" className="rounded-2xl text-xs gap-1.5 bg-white/70">
+                <span>Browse All</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             </Link>
@@ -172,6 +179,26 @@ async function CustomerDashboardContent() {
                 Every therapist on MindMoneySoul is manually credential-checked before becoming bookable.
               </span>
             </div>
+
+            {notifications.length > 0 && (
+              <div className="bg-white rounded-3xl p-6 border border-border-subtle shadow-soft-xs space-y-3">
+                <h2 className="font-serif text-lg text-deep-forest flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-deep-forest" />
+                  Recent Updates
+                </h2>
+                <div className="space-y-2.5">
+                  {notifications.slice(0, 4).map((note) => (
+                    <div
+                      key={note.id}
+                      className="p-3 rounded-2xl bg-soft-sage/40 border border-border-subtle text-xs space-y-0.5"
+                    >
+                      <div className="font-semibold text-deep-forest">{note.title}</div>
+                      <p className="text-muted-text leading-relaxed">{note.body}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

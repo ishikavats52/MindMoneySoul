@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/session";
-import { prisma } from "@/lib/db";
+import { ddbPut, ddbUpdate, newId, nowIso } from "@/lib/db";
 import { savePrivateCredentialFile, validateUploadFile } from "@/lib/storage";
 
 export async function POST(request: Request) {
@@ -14,7 +14,10 @@ export async function POST(request: Request) {
     user.professionalProfile.verificationStatus !== "DRAFT"
   ) {
     return NextResponse.json(
-      { error: "Resubmission is only available when additional information is requested." },
+      {
+        error:
+          "Resubmission is only available when additional information is requested.",
+      },
       { status: 400 }
     );
   }
@@ -23,7 +26,11 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const note = String(formData.get("resubmissionNote") ?? "").trim();
     const additionalFile = formData.get("additionalFile");
-    const docTitle = String(formData.get("documentTitle") ?? "Supplemental Verification Document").trim();
+    const docTitle = String(
+      formData.get("documentTitle") ?? "Supplemental Verification Document"
+    ).trim();
+    const now = nowIso();
+    const profId = user.professionalProfile.id;
 
     if (additionalFile instanceof File && additionalFile.size > 0) {
       const check = validateUploadFile(additionalFile);
@@ -31,29 +38,42 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: check.error }, { status: 400 });
       }
       const stored = await savePrivateCredentialFile(additionalFile);
-      await prisma.credential.create({
-        data: {
-          professionalId: user.professionalProfile.id,
-          type: "DEGREE",
-          title: docTitle,
-          fileName: stored.fileName,
-          mimeType: stored.mimeType,
-          fileSizeBytes: stored.fileSizeBytes,
-          storageKey: stored.storageKey,
-          fileData: stored.fileBuffer,
-          status: "PENDING",
-          reviewNote: note || null,
-        },
+      const credId = newId();
+      await ddbPut({
+        PK: `PROF#${profId}`,
+        SK: `CRED#${credId}`,
+        GSI1PK: `CRED#${credId}`,
+        GSI1SK: "META",
+        id: credId,
+        professionalId: profId,
+        userId: user.id,
+        type: "DEGREE",
+        title: docTitle,
+        institution: null,
+        registrationNumber: null,
+        yearOfCompletion: null,
+        fileName: stored.fileName,
+        mimeType: stored.mimeType,
+        fileSizeBytes: stored.fileSizeBytes,
+        storageKey: stored.storageKey,
+        s3Key: stored.s3Key,
+        status: "PENDING",
+        reviewNote: note || null,
+        createdAt: now,
+        updatedAt: now,
       });
     }
 
-    await prisma.professionalProfile.update({
-      where: { id: user.professionalProfile.id },
-      data: {
+    await ddbUpdate({
+      pk: `PROF#${profId}`,
+      sk: "META",
+      updates: {
+        GSI2PK: "PROF_STATUS#SUBMITTED",
         verificationStatus: "SUBMITTED",
         adminReviewNote: note
           ? `Applicant note on resubmission: ${note}`
           : "Resubmitted for administrator verification.",
+        updatedAt: now,
       },
     });
 
