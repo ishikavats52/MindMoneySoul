@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { EmergencyBanner } from "@/components/shared/EmergencyBanner";
 import { Header } from "@/components/shared/Header";
 import { Footer } from "@/components/shared/Footer";
@@ -6,6 +7,7 @@ import { getApprovedPublicProfessionals } from "@/services/professional-service"
 import { FindTherapistClient } from "./FindTherapistClient";
 
 async function LiveDirectoryLoader() {
+  await connection();
   const professionals = await getApprovedPublicProfessionals();
   return <FindTherapistClient professionals={professionals} />;
 }

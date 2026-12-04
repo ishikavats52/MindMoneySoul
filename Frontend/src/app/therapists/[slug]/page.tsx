@@ -1,4 +1,5 @@
 import * as React from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import { EmergencyBanner } from "@/components/shared/EmergencyBanner";
 import { Header } from "@/components/shared/Header";
@@ -13,6 +14,7 @@ async function TherapistProfileLoader({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  await connection();
   const { slug } = await params;
   const therapist = await getApprovedPublicProfessionalBySlug(slug);
 
