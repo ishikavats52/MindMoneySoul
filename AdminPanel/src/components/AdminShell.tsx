@@ -194,12 +194,12 @@ export function AdminShell({
               )}
             </button>
 
-            <a href={`${webUrl}/find-a-therapist`} target="_blank" rel="noreferrer">
+            {/* <a href={`${webUrl}/find-a-therapist`} target="_blank" rel="noreferrer">
               <Button variant="outline" size="sm" className="rounded-xl text-xs gap-1.5">
                 <span>Public Web</span>
                 <ExternalLink className="w-3 h-3" />
               </Button>
-            </a>
+            </a> */}
 
             <button
               onClick={handleLogout}
