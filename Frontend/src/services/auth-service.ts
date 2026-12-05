@@ -1,5 +1,5 @@
 import "server-only";
-import { ddbPut, ddbQuery, ddbTransact, ddbUpdate, newId, nowIso } from "@/lib/db";
+import { ddbPut, ddbQuery, ddbTransact, ddbUpdate, newId, nowIso, TABLE_NAME } from "@/lib/db";
 import {
   findUserByContact,
   findUserByEmail,
@@ -13,6 +13,11 @@ import {
   verifyPassword,
 } from "@/lib/crypto";
 import { checkRateLimit } from "@/lib/rate-limit";
+import {
+  checkTwilioVerifyOtp,
+  sendTwilioVerifyOtp,
+  shouldUseTwilioVerify,
+} from "@/lib/twilio-verify";
 import {
   normalizeIdentifier,
   passwordLoginSchema,
@@ -77,6 +82,24 @@ export async function requestCustomerOtp(rawInput: unknown) {
         error: "This account has been deactivated. Contact support for help.",
       };
     }
+  }
+
+  // Use Twilio Verify when configured and not explicitly in dev-preview mode
+  if (shouldUseTwilioVerify()) {
+    const sent = await sendTwilioVerifyOtp({ to: identifier, channel });
+    if (!sent.ok) {
+      return {
+        ok: false as const,
+        status: sent.status,
+        error: sent.error,
+      };
+    }
+    return {
+      ok: true as const,
+      identifier,
+      channel,
+      expiresInSeconds: 600,
+    };
   }
 
   const code = generateNumericOtp();
@@ -167,49 +190,62 @@ export async function verifyCustomerOtp(
     };
   }
 
-  const challenges = await ddbQuery<OtpChallengeItem>({
-    pkValue: `OTP#${identifier}#${purpose}`,
-    scanIndexForward: false,
-    limit: 10,
-  });
-  const challenge = challenges.find((c) => c.consumedAt === null) ?? null;
+  let challenge: OtpChallengeItem | null = null;
 
-  if (!challenge) {
-    return {
-      ok: false as const,
-      status: 400,
-      error: "Verification code expired or not found. Request a fresh OTP.",
-    };
-  }
-
-  if (new Date(challenge.expiresAt) < new Date()) {
-    return {
-      ok: false as const,
-      status: 400,
-      error: "This verification code has expired. Please request a new one.",
-    };
-  }
-
-  if (challenge.attempts >= challenge.maxAttempts) {
-    return {
-      ok: false as const,
-      status: 429,
-      error: "Maximum OTP attempts reached. Please request a new code.",
-    };
-  }
-
-  const isMatch = verifyOtpHash(identifier, purpose, code, challenge.codeHash);
-  if (!isMatch) {
-    await ddbUpdate({
-      pk: challenge.PK,
-      sk: challenge.SK,
-      updates: { attempts: challenge.attempts + 1 },
+  if (shouldUseTwilioVerify()) {
+    const verified = await checkTwilioVerifyOtp({ to: identifier, code });
+    if (!verified.ok) {
+      return {
+        ok: false as const,
+        status: verified.status,
+        error: verified.error,
+      };
+    }
+  } else {
+    const challenges = await ddbQuery<OtpChallengeItem>({
+      pkValue: `OTP#${identifier}#${purpose}`,
+      scanIndexForward: false,
+      limit: 10,
     });
-    return {
-      ok: false as const,
-      status: 400,
-      error: "Incorrect verification code. Please check and try again.",
-    };
+    challenge = challenges.find((c) => c.consumedAt === null) ?? null;
+
+    if (!challenge) {
+      return {
+        ok: false as const,
+        status: 400,
+        error: "Verification code expired or not found. Request a fresh OTP.",
+      };
+    }
+
+    if (new Date(challenge.expiresAt) < new Date()) {
+      return {
+        ok: false as const,
+        status: 400,
+        error: "This verification code has expired. Please request a new one.",
+      };
+    }
+
+    if (challenge.attempts >= challenge.maxAttempts) {
+      return {
+        ok: false as const,
+        status: 429,
+        error: "Maximum OTP attempts reached. Please request a new code.",
+      };
+    }
+
+    const isMatch = verifyOtpHash(identifier, purpose, code, challenge.codeHash);
+    if (!isMatch) {
+      await ddbUpdate({
+        pk: challenge.PK,
+        sk: challenge.SK,
+        updates: { attempts: challenge.attempts + 1 },
+      });
+      return {
+        ok: false as const,
+        status: 400,
+        error: "Incorrect verification code. Please check and try again.",
+      };
+    }
   }
 
   const now = nowIso();
@@ -246,21 +282,27 @@ export async function verifyCustomerOtp(
     const cleanName = name.trim();
 
     await ddbTransact([
-      {
-        Update: {
-          TableName: process.env.DYNAMODB_TABLE_NAME || "MindMoneySoul",
-          Key: { PK: challenge.PK, SK: challenge.SK },
-          UpdateExpression: "SET consumedAt = :now",
-          ExpressionAttributeValues: { ":now": now },
-        },
-      },
+      ...(challenge
+        ? [
+            {
+              Update: {
+                TableName: TABLE_NAME,
+                Key: { PK: challenge.PK, SK: challenge.SK },
+                UpdateExpression: "SET consumedAt = :now",
+                ExpressionAttributeValues: { ":now": now },
+              },
+            },
+          ]
+        : []),
       {
         Put: {
-          TableName: process.env.DYNAMODB_TABLE_NAME || "MindMoneySoul",
+          TableName: TABLE_NAME,
           Item: {
             PK: `USER#${userId}`,
             SK: "META",
-            ...(channel === "EMAIL" ? { GSI1PK: `EMAIL#${identifier}`, GSI1SK: `USER#${userId}` } : {}),
+            ...(channel === "EMAIL"
+              ? { GSI1PK: `EMAIL#${identifier}`, GSI1SK: `USER#${userId}` }
+              : {}),
             GSI2PK: "ROLE#CUSTOMER",
             GSI2SK: `${now}#${userId}`,
             id: userId,
@@ -281,7 +323,7 @@ export async function verifyCustomerOtp(
         ? [
             {
               Put: {
-                TableName: process.env.DYNAMODB_TABLE_NAME || "MindMoneySoul",
+                TableName: TABLE_NAME,
                 Item: {
                   PK: `PHONE#${identifier}`,
                   SK: "USER_REF",
@@ -294,7 +336,7 @@ export async function verifyCustomerOtp(
         : []),
       {
         Put: {
-          TableName: process.env.DYNAMODB_TABLE_NAME || "MindMoneySoul",
+          TableName: TABLE_NAME,
           Item: {
             PK: `USER#${userId}`,
             SK: "CUSTOMER_PROFILE",
@@ -318,7 +360,7 @@ export async function verifyCustomerOtp(
       },
       {
         Put: {
-          TableName: process.env.DYNAMODB_TABLE_NAME || "MindMoneySoul",
+          TableName: TABLE_NAME,
           Item: {
             PK: `USER#${userId}`,
             SK: `CONSENT#${now}#${consentId}`,
@@ -360,11 +402,13 @@ export async function verifyCustomerOtp(
     };
   }
 
-  await ddbUpdate({
-    pk: challenge.PK,
-    sk: challenge.SK,
-    updates: { consumedAt: now },
-  });
+  if (challenge) {
+    await ddbUpdate({
+      pk: challenge.PK,
+      sk: challenge.SK,
+      updates: { consumedAt: now },
+    });
+  }
 
   const customerProfile = await getCustomerProfileByUserId(user.id);
 
@@ -374,7 +418,9 @@ export async function verifyCustomerOtp(
     name: user.name,
   });
 
-  const redirectTo = customerProfile?.onboardingCompleted ? "/dashboard" : "/onboarding";
+  const redirectTo = customerProfile?.onboardingCompleted
+    ? "/dashboard"
+    : "/onboarding";
 
   return {
     ok: true as const,
@@ -522,6 +568,6 @@ export async function loginAdminWithPassword(rawInput: unknown) {
 
   return {
     ok: true as const,
-    redirectTo: "/admin/dashboard",
+    redirectTo: "/dashboard",
   };
 }
