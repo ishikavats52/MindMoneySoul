@@ -5,12 +5,12 @@ export function EmergencyBanner() {
   return (
     <div className="w-full bg-[#FAF0EC] border-b border-[#F0D5CB] text-[#7A3C2A] text-xs py-2 px-4 sm:px-6">
       <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-        <div className="flex items-center gap-2 font-medium">
+        {/* <div className="flex items-center gap-2 font-medium">
           <AlertTriangle className="w-4 h-4 text-terracotta shrink-0" />
           <span>
             <strong>Immediate Help Notice:</strong> MindMoneySoul is an appointment-based platform, not an emergency response service.
           </span>
-        </div>
+        </div> */}
         <div className="flex items-center gap-3 shrink-0">
           <span className="font-semibold text-deep-forest">
             24/7 National Helpline (Tele-MANAS):
