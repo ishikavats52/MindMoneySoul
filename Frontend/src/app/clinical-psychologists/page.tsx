@@ -41,7 +41,7 @@ export default function ClinicalPsychologyPage() {
 
               <h1 className="font-serif text-3xl sm:text-5xl text-deep-forest font-normal tracking-tight leading-[1.18]">
                 Clinical Psychologists in India —{" "}
-                <span className="italic text-[#3F6355]">Verified & Regulated</span>
+                <span className="font-semibold text-[#3F6355]">Verified & Regulated</span>
               </h1>
 
               <p className="text-base sm:text-lg text-muted-text leading-relaxed">

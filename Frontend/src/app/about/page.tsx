@@ -33,7 +33,7 @@ export default function AboutPage() {
 
               <h1 className="font-serif text-3xl sm:text-5xl text-deep-forest font-normal tracking-tight leading-[1.18]">
                 Restoring Trust, Dignity & Transparency in{" "}
-                <span className="italic text-[#3F6355]">Mental Health Care</span>
+                <span className="font-semibold text-[#3F6355]">Mental Health Care</span>
               </h1>
 
               <p className="text-base sm:text-lg text-muted-text leading-relaxed">

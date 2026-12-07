@@ -54,7 +54,7 @@ export default function ConcernsDirectoryPage() {
 
               <h1 className="font-serif text-3xl sm:text-5xl text-deep-forest font-normal tracking-tight leading-[1.18]">
                 Explore Mental Wellness Themes —{" "}
-                <span className="italic text-[#3F6355]">Without Clinical Labels</span>
+                <span className="font-semibold text-[#3F6355]">Without Clinical Labels</span>
               </h1>
 
               <p className="text-base sm:text-lg text-muted-text leading-relaxed">

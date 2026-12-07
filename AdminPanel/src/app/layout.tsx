@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
-import { DM_Serif_Display, Plus_Jakarta_Sans } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const dmSerif = DM_Serif_Display({
-  weight: ["400"],
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-dm-serif",
+  variable: "--font-inter",
   display: "swap",
 });
 
 const plusJakarta = Plus_Jakarta_Sans({
+  weight: ["500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-jakarta",
   display: "swap",
@@ -27,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${dmSerif.variable} ${plusJakarta.variable} antialiased`}>
+    <html lang="en" className={`${inter.variable} ${plusJakarta.variable} antialiased`}>
       <body className="min-h-screen bg-[#F5F7F5] text-ink font-sans">
         {children}
       </body>

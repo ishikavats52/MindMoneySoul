@@ -39,7 +39,7 @@ export default function CounsellingOnCallPage() {
 
               <h1 className="font-serif text-3xl sm:text-5xl text-deep-forest font-normal tracking-tight leading-[1.18]">
                 Counselling on Call —{" "}
-                <span className="italic text-[#3F6355]">Discreet, Empathetic Support</span>
+                <span className="font-semibold text-[#3F6355]">Discreet, Empathetic Support</span>
               </h1>
 
               <p className="text-base sm:text-lg text-muted-text leading-relaxed">

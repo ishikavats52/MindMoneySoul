@@ -38,7 +38,7 @@ export default function BlogLibraryPage() {
 
               <h1 className="font-serif text-3xl sm:text-5xl text-deep-forest font-normal tracking-tight leading-[1.18]">
                 Mental Wellness Library —{" "}
-                <span className="italic text-[#3F6355]">Clinician-Authored Guides</span>
+                <span className="font-semibold text-[#3F6355]">Clinician-Authored Guides</span>
               </h1>
 
               <p className="text-base sm:text-lg text-muted-text leading-relaxed">

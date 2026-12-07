@@ -30,7 +30,7 @@ export default function SafetyAndCrisisPage() {
 
               <h1 className="font-serif text-3xl sm:text-5xl text-deep-forest font-normal tracking-tight leading-[1.18]">
                 Crisis Support & Safety Resources —{" "}
-                <span className="italic text-[#3F6355]">You Are Not Alone</span>
+                <span className="font-semibold text-[#3F6355]">You Are Not Alone</span>
               </h1>
 
               <p className="text-base sm:text-lg text-muted-text leading-relaxed">

@@ -84,9 +84,9 @@ export default function HomePage() {
                   Empowering your mental well-being
                 </div>
 
-                <h1 className="font-serif text-3xl sm:text-5xl lg:text-[3.25rem] text-deep-forest font-normal tracking-tight leading-[1.18]">
+                <h1 className="font-serif text-3xl sm:text-5xl lg:text-[3.25rem] text-deep-forest font-bold tracking-tight leading-[1.18]">
                   Your path to mental well-being with{" "}
-                  <span className="text-[#3F6355] font-serif italic">
+                  <span className="text-[#3F6355]">
                     MindMoneySoul
                   </span>
                 </h1>

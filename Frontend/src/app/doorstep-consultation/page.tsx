@@ -39,7 +39,7 @@ export default function DoorstepConsultationPage() {
 
               <h1 className="font-serif text-3xl sm:text-5xl text-deep-forest font-normal tracking-tight leading-[1.18]">
                 Doorstep Consultation —{" "}
-                <span className="italic text-[#3F6355]">Therapy in Your Safe Haven</span>
+                <span className="font-semibold text-[#3F6355]">Therapy in Your Safe Haven</span>
               </h1>
 
               <p className="text-base sm:text-lg text-muted-text leading-relaxed">
